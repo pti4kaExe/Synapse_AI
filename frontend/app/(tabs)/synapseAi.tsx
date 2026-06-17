@@ -1,0 +1,62 @@
+import React, { useState, useCallback } from 'react';
+import { View, StyleSheet } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import Background from '@/src/components/feature/Background';
+import WelcomeHeader from '@/src/components/ai/WelcomeHeader';
+import ChatInterface from '@/src/components/ai/ChatInterface';
+import { useSubscriptionStore } from '@/src/store/subscriptionStore';
+import { useTheme } from '@/src/themes/Context';
+import { createTextStyles } from '@/src/constants/TextStyles';
+
+export default function AIScreen() {
+    const { theme } = useTheme();
+    const FONTS = createTextStyles(theme);
+    const styles = createStyles(theme, FONTS);
+    const [showChat, setShowChat] = useState(false);
+    const [chatData, setChatData] = useState<{
+        profile: any;
+        files: any[];
+    } | null>(null);
+
+    const { checkSubscriptionStatus } = useSubscriptionStore();
+
+    // Проверяем статус при каждом фокусе на экране
+    useFocusEffect(
+        useCallback(() => {
+            checkSubscriptionStatus();
+        }, [])
+    );
+
+    const handleAnalysisComplete = (data: { profile: any; files: any[] }) => {
+        setChatData(data);
+        setShowChat(true);
+    };
+
+    const handleBackFromChat = () => {
+        setShowChat(false);
+        setChatData(null);
+        // Принудительно проверяем статус при возврате
+        checkSubscriptionStatus();
+    };
+
+    return (
+        <Background withTabs scrollable={false} style={styles.container} >
+            {!showChat ? (
+                <WelcomeHeader onAnalysisComplete={handleAnalysisComplete} />
+            ) : (
+                chatData && (
+                    <ChatInterface
+                        onBack={handleBackFromChat}
+                        initialData={chatData}
+                    />
+                )
+            )}
+        </Background>
+    );
+}
+
+const createStyles = (theme: any, FONTS: any) => StyleSheet.create({
+    container: {
+        paddingTop: 0,
+    }
+});
