@@ -4,8 +4,8 @@ import { Platform } from 'react-native';
 
 const API_URL = Platform.select({
     ios: 'http://localhost:8000/api',
-    android: 'http://192.168.1.103:8000/api',
-    default: 'http://192.168.1.103:8000/api',
+    android: 'http://192.168.0.106:8000/api',
+    default: 'http://192.168.0.106:8000/api',
 });
 export interface UserProfile {
     name?: string;
