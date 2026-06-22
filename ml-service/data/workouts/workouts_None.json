@@ -1,0 +1,34 @@
+[
+  {
+    "title": "Базовая силовая",
+    "description": "Базовые упражнения для роста мышц",
+    "duration": "50 мин",
+    "difficulty": "hard",
+    "category": "strength",
+    "goal": "gain_mass",
+    "completed": false,
+    "exercises": [
+      {
+        "name": "Жим лежа",
+        "sets": 4,
+        "reps": "8-10",
+        "description": "Средний хват"
+      },
+      {
+        "name": "Приседания",
+        "sets": 4,
+        "reps": "8-10",
+        "description": "Спина прямая"
+      },
+      {
+        "name": "Тяга штанги",
+        "sets": 4,
+        "reps": "8-10",
+        "description": "К поясу"
+      }
+    ],
+    "id": "371a5427-42a7-4854-9e44-740d8b4e0205",
+    "userId": null,
+    "dateRecommended": "2026-03-15T21:39:57.979201"
+  }
+]

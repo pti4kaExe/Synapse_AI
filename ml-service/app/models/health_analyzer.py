@@ -1,0 +1,180 @@
+import pandas as pd
+import numpy as np
+from datetime import datetime
+from typing import Dict
+from app.api.schemas import AnalysisRequest
+from app.models.anomaly_detector import detect_anomalies
+from app.utils.data_processor import calculate_bmi, analyze_metrics
+
+def get_bmi_category(bmi: float) -> str:
+    """Определение категории BMI"""
+    if bmi < 18.5:
+        return "underweight"
+    elif bmi < 25:
+        return "normal"
+    elif bmi < 30:
+        return "overweight"
+    else:
+        return "obese"
+
+def get_health_message(score: int) -> str:
+    """Получение сообщения на основе health score"""
+    if score >= 80:
+        return "Отличное состояние здоровья! 🎉"
+    elif score >= 60:
+        return "Хорошее состояние, есть области для улучшения. 👍"
+    elif score >= 40:
+        return "Средние показатели, рекомендуется заняться здоровьем. 💪"
+    else:
+        return "Требуется внимание к здоровью. Рекомендуется консультация специалиста. 🩺"
+
+def calculate_health_score(bmi: float, analysis: Dict, anomalies: Dict, df: pd.DataFrame) -> int:
+    """Улучшенный расчет health score"""
+    score = 70  # базовый
+    
+    # BMI (0-20 баллов)
+    if 18.5 <= bmi <= 24.9:
+        score += 20
+    elif 25 <= bmi <= 29.9:
+        score += 10
+    else:
+        score -= 10
+    
+    # Шаги (0-20 баллов)
+    if 'steps' in analysis:
+        avg_steps = analysis['steps']['value']
+        if avg_steps >= 10000:
+            score += 20
+        elif avg_steps >= 8000:
+            score += 15
+        elif avg_steps >= 5000:
+            score += 10
+        elif avg_steps >= 3000:
+            score += 5
+    
+    # Пульс (0-20 баллов)
+    if 'heart_rate' in analysis:
+        avg_hr = analysis['heart_rate']['value']
+        if 60 <= avg_hr <= 70:
+            score += 20
+        elif 70 < avg_hr <= 80 or 50 <= avg_hr < 60:
+            score += 15
+        elif 80 < avg_hr <= 100:
+            score += 10
+        else:
+            score -= 5
+    
+    # Сон (0-20 баллов)
+    if 'sleep' in df.columns and not df['sleep'].isna().all():
+        avg_sleep = df['sleep'].mean()
+        if 7 <= avg_sleep <= 9:
+            score += 20
+        elif 6 <= avg_sleep < 7 or 9 < avg_sleep <= 10:
+            score += 10
+        elif avg_sleep > 0:
+            score += 5
+    
+    # Аномалии (штраф)
+    if anomalies["total"] > 0:
+        score -= min(15, anomalies["total"] * 3)
+    
+    return max(0, min(100, score))
+
+def generate_recommendation(bmi: float, analysis: Dict, health_score: int, df: pd.DataFrame) -> str:
+    """Улучшенная генерация рекомендаций"""
+    recommendations = []
+    
+    # По BMI
+    bmi_category = get_bmi_category(bmi)
+    if bmi_category == "underweight":
+        recommendations.append("⚖️ Рекомендуется набрать массу. Увеличьте калорийность питания.")
+    elif bmi_category == "overweight":
+        recommendations.append("⚖️ Рекомендуется снизить вес. Добавьте кардио-тренировки.")
+    elif bmi_category == "obese":
+        recommendations.append("⚖️ Настоятельно рекомендуется снизить вес. Проконсультируйтесь с врачом.")
+    
+    # По шагам
+    if 'steps' in analysis:
+        avg_steps = analysis['steps']['value']
+        if avg_steps < 5000:
+            recommendations.append(f"👣 Мало шагов ({avg_steps:.0f}/день). Старайтесь ходить больше, цель - 8000-10000 шагов.")
+        elif avg_steps < 8000:
+            recommendations.append(f"👣 Хорошая активность ({avg_steps:.0f}/день), но можно увеличить до 10000.")
+    
+    # По пульсу
+    if 'heart_rate' in analysis:
+        avg_hr = analysis['heart_rate']['value']
+        if avg_hr > 80:
+            recommendations.append(f"❤️ Пульс ({avg_hr:.0f} уд/мин) выше нормы. Добавьте кардио-тренировки для укрепления сердца.")
+        elif avg_hr < 55:
+            recommendations.append(f"❤️ Пульс ({avg_hr:.0f} уд/мин) ниже нормы. Хорошая кардио-форма, но следите за самочувствием.")
+    
+    # По сну
+    if 'sleep' in df.columns and not df['sleep'].isna().all():
+        avg_sleep = df['sleep'].mean()
+        if avg_sleep < 7:
+            recommendations.append(f"😴 Недостаточно сна ({avg_sleep:.1f} ч). Старайтесь спать 7-9 часов.")
+        elif avg_sleep > 10:
+            recommendations.append(f"😴 Много сна ({avg_sleep:.1f} ч). Возможно, нужно больше активности днем.")
+    
+    # По калориям
+    if 'calories' in analysis:
+        avg_cal = analysis['calories']['value']
+        if avg_cal < 1500:
+            recommendations.append(f"🍽️ Мало калорий ({avg_cal:.0f} ккал). Убедитесь, что достаточно едите.")
+        elif avg_cal > 3500:
+            recommendations.append(f"🍽️ Много калорий ({avg_cal:.0f} ккал). Следите за питанием.")
+    
+    if not recommendations:
+        if health_score >= 80:
+            return "🌟 Отличные показатели! Продолжайте в том же духе и следите за регулярностью."
+        else:
+            return "👍 Все показатели в норме, но есть потенциал для улучшения."
+    
+    return " ".join(recommendations)
+
+async def analyze_health_data(request: AnalysisRequest):
+    """Анализ данных здоровья с реальными данными"""
+    
+    # Конвертируем в DataFrame
+    df = pd.DataFrame([item.dict() for item in request.healthData])
+    
+    # Заполняем пропуски
+    df = df.fillna(0)
+    
+    # Рассчитываем BMI
+    bmi = calculate_bmi(request.userProfile.height, request.userProfile.weight)
+    
+    # Анализируем метрики с учетом реальных данных
+    analysis = analyze_metrics(df, request.userProfile.age)
+    
+    # Обнаружение аномалий
+    anomalies = detect_anomalies(df)
+    
+    # Расчет health score с учетом всех метрик
+    health_score = calculate_health_score(bmi, analysis, anomalies, df)
+    
+    # Генерация рекомендации
+    recommendation = generate_recommendation(bmi, analysis, health_score, df)
+    
+    # Добавляем статистику по данным
+    data_stats = {
+        "total_days": len(df),
+        "date_range": {
+            "from": df['date'].min() if not df.empty else None,
+            "to": df['date'].max() if not df.empty else None
+        }
+    }
+    
+    return {
+        "success": True,
+        "healthScore": health_score,
+        "bmi": round(bmi, 2),
+        "bmiCategory": get_bmi_category(bmi),
+        "analysis": analysis,
+        "anomalies": anomalies,
+        "recommendation": recommendation,
+        "message": get_health_message(health_score),
+        "data_stats": data_stats,
+        "timestamp": datetime.now().isoformat()
+    }
