@@ -2,6 +2,7 @@ from typing import List, Dict, Optional
 from app.api.schemas import RecommendationRequest
 from app.utils.data_processor import personalize_recommendations, generate_weekly_plan
 from app.models.workout import WorkoutStorage 
+from app.services.openai_client import HealthOpenAIClient, OpenAIClientError
 
 
 workout_storage = WorkoutStorage()
@@ -149,6 +150,14 @@ async def get_recommendations(request: RecommendationRequest):
         
         # Генерация недельного плана
         weekly_plan = generate_weekly_plan(normalized_goal, user_profile)
+        profile_payload = user_profile.model_dump() if hasattr(user_profile, "model_dump") else dict(user_profile)
+        ai_result = await HealthOpenAIClient().generate_recommendations(
+            goal=normalized_goal,
+            user_profile=profile_payload,
+            health_history=health_history,
+            local_recommendations=all_recommendations,
+            local_weekly_plan=weekly_plan,
+        )
         
         # Генерация плана тренировок
         workout_plan = generate_workout_plan(normalized_goal, user_profile)
@@ -169,15 +178,17 @@ async def get_recommendations(request: RecommendationRequest):
         return {
             "success": True,
             "goal": normalized_goal,
-            "recommendations": all_recommendations,
+            "recommendations": ai_result["recommendations"][:10],
             "workoutPlan": workout_plan,
             "savedWorkouts": saved_workouts,
-            "weeklyPlan": weekly_plan,
+            "weeklyPlan": ai_result["weeklyPlan"],
             "personalized": len(personalized_tips) > 0,
-            "message": f"Рекомендации для цели: {normalized_goal.replace('_', ' ')}",
+            "message": ai_result["message"],
             "options": options
         }
         
+    except OpenAIClientError:
+        raise
     except Exception as e:
         print(f"❌ Ошибка в recommender: {str(e)}")
         import traceback

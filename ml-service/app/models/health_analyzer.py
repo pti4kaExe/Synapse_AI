@@ -5,6 +5,7 @@ from typing import Dict
 from app.api.schemas import AnalysisRequest
 from app.models.anomaly_detector import detect_anomalies
 from app.utils.data_processor import calculate_bmi, analyze_metrics
+from app.services.openai_client import HealthOpenAIClient
 
 def get_bmi_category(bmi: float) -> str:
     """Определение категории BMI"""
@@ -134,30 +135,16 @@ def generate_recommendation(bmi: float, analysis: Dict, health_score: int, df: p
     return " ".join(recommendations)
 
 async def analyze_health_data(request: AnalysisRequest):
-    """Анализ данных здоровья с реальными данными"""
-    
-    # Конвертируем в DataFrame
-    df = pd.DataFrame([item.dict() for item in request.healthData])
-    
-    # Заполняем пропуски
+    """Analyze health data and generate the final JSON response with OpenAI."""
+
+    df = pd.DataFrame([item.model_dump() for item in request.healthData])
     df = df.fillna(0)
-    
-    # Рассчитываем BMI
+
     bmi = calculate_bmi(request.userProfile.height, request.userProfile.weight)
-    
-    # Анализируем метрики с учетом реальных данных
     analysis = analyze_metrics(df, request.userProfile.age)
-    
-    # Обнаружение аномалий
     anomalies = detect_anomalies(df)
-    
-    # Расчет health score с учетом всех метрик
     health_score = calculate_health_score(bmi, analysis, anomalies, df)
-    
-    # Генерация рекомендации
-    recommendation = generate_recommendation(bmi, analysis, health_score, df)
-    
-    # Добавляем статистику по данным
+
     data_stats = {
         "total_days": len(df),
         "date_range": {
@@ -165,16 +152,34 @@ async def analyze_health_data(request: AnalysisRequest):
             "to": df['date'].max() if not df.empty else None
         }
     }
-    
+
+    local_recommendation = generate_recommendation(bmi, analysis, health_score, df)
+    bmi_category = get_bmi_category(bmi)
+    ai_result = await HealthOpenAIClient().generate_health_analysis(
+        user_profile=request.userProfile.model_dump(),
+        bmi=round(bmi, 2),
+        bmi_category=bmi_category,
+        analysis=analysis,
+        anomalies=anomalies,
+        local_health_score=health_score,
+        local_recommendation=local_recommendation,
+        data_stats=data_stats,
+        health_data_sample=df.tail(14).to_dict(orient="records"),
+    )
+
     return {
         "success": True,
-        "healthScore": health_score,
+        "healthScore": int(ai_result["healthScore"]),
         "bmi": round(bmi, 2),
-        "bmiCategory": get_bmi_category(bmi),
+        "bmiCategory": bmi_category,
         "analysis": analysis,
         "anomalies": anomalies,
-        "recommendation": recommendation,
-        "message": get_health_message(health_score),
+        "recommendation": ai_result["recommendation"],
+        "message": ai_result["message"],
+        "aiInsights": {
+            "keyInsights": ai_result["keyInsights"],
+            "risks": ai_result["risks"],
+        },
         "data_stats": data_stats,
         "timestamp": datetime.now().isoformat()
     }
