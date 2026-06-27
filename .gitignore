@@ -7,6 +7,9 @@ local.properties
 
 # Log/OS Files
 *.log
+__pycache__/
+*.py[cod]
+node_modules/
 
 # Environment variables
 .env
