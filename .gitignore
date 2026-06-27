@@ -8,6 +8,14 @@ local.properties
 # Log/OS Files
 *.log
 
+# Environment variables
+.env
+.env.*
+!.env.example
+*.env
+*.env.*
+!*.env.example
+
 # Android Studio generated files and folders
 captures/
 .externalNativeBuild/
