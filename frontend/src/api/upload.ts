@@ -1,7 +1,8 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { Platform } from 'react-native';
 
-export const SERVER_URL = 'http://192.168.0.105:8000';
+export const SERVER_URL = 'http://127.0.0.1:8000';
+const API_URL = `${SERVER_URL}/api`;
 
 export interface PickedFile {
     uri: string;
@@ -114,7 +115,7 @@ export const uploadMultipleFiles = async (
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 секунд
 
-        const response = await fetch(`${SERVER_URL}/upload-multiple`, {
+        const response = await fetch(`${API_URL}/upload-multiple`, {
             method: 'POST',
             body: formData,
             headers: {

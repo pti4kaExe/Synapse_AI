@@ -28,12 +28,16 @@ def _compact_json(data: Any) -> str:
 
 class HealthOpenAIClient:
     def __init__(self) -> None:
-        api_key = os.getenv("OPENAI_API_KEY")
+        api_key = os.getenv("DEEPSEEK_API_KEY") or os.getenv("OPENAI_API_KEY")
         if not api_key:
-            raise OpenAIClientError("OPENAI_API_KEY is not configured")
+            raise OpenAIClientError("DEEPSEEK_API_KEY is not configured")
 
-        self.model = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
-        self.client = AsyncOpenAI(api_key=api_key)
+        self.model = os.getenv("DEEPSEEK_MODEL") or os.getenv("OPENAI_MODEL", "deepseek-v4-flash")
+        self.base_url = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
+        self.thinking = os.getenv("DEEPSEEK_THINKING", "disabled").lower()
+        if self.thinking not in {"enabled", "disabled"}:
+            self.thinking = "disabled"
+        self.client = AsyncOpenAI(api_key=api_key, base_url=self.base_url)
 
     async def generate_health_analysis(
         self,
@@ -163,27 +167,30 @@ class HealthOpenAIClient:
             response = await self.client.chat.completions.create(
                 model=self.model,
                 messages=[
-                    {"role": "system", "content": system},
+                    {
+                        "role": "system",
+                        "content": (
+                            f"{system} Return valid JSON only. JSON schema name: {name}. "
+                            f"JSON schema: {_compact_json(schema)}"
+                        ),
+                    },
                     {"role": "user", "content": user},
                 ],
                 response_format={
-                    "type": "json_schema",
-                    "json_schema": {
-                        "name": name,
-                        "strict": True,
-                        "schema": schema,
-                    },
+                    "type": "json_object",
                 },
                 temperature=0.2,
+                max_tokens=4096,
+                extra_body={"thinking": {"type": self.thinking}},
             )
         except OpenAIError as exc:
-            raise OpenAIClientError(f"OpenAI API request failed: {exc}") from exc
+            raise OpenAIClientError(f"DeepSeek API request failed: {exc}") from exc
 
         content: Optional[str] = response.choices[0].message.content
         if not content:
-            raise OpenAIClientError("OpenAI API returned an empty response")
+            raise OpenAIClientError("DeepSeek API returned an empty response")
 
         try:
             return json.loads(content)
         except json.JSONDecodeError as exc:
-            raise OpenAIClientError("OpenAI API returned invalid JSON") from exc
+            raise OpenAIClientError("DeepSeek API returned invalid JSON") from exc

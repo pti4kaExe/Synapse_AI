@@ -3,9 +3,9 @@ import axios from 'axios';
 import { Platform } from 'react-native';
 
 const API_URL = Platform.select({
-    ios: 'http://localhost:8000/api',
-    android: 'http://192.168.0.105:8000/api',
-    default: 'http://192.168.0.105:8000/api',
+    ios: 'http://127.0.0.1:8000/api',
+    android: 'http://127.0.0.1:8000/api',
+    default: 'http://127.0.0.1:8000/api',
 });
 export interface UserProfile {
     name?: string;
