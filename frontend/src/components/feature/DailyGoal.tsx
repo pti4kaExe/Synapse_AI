@@ -14,29 +14,28 @@ export const DailyGoal = ({
     currentCalories,
     targetCalories,
 }: DailyGoalProps) => {
-    const percentage = (currentCalories / targetCalories) * 100;
+    const percentage = targetCalories > 0 ? (currentCalories / targetCalories) * 100 : 0;
     const iconColor = "#4d9fff";
     const { theme } = useTheme();
     const FONTS = createTextStyles(theme);
     const styles = createStyles(theme, FONTS);
+
     return (
         <GlassView variant="card" style={styles.container}>
             <View style={styles.headerContainer}>
-                <View>
+                <View style={styles.textBlock}>
                     <Text style={styles.title}>Цель на сегодня</Text>
-                    <Text style={styles.subtitle}>Сожгите {targetCalories} калорий</Text>
+                    <Text style={styles.subtitle}>Сожгите {targetCalories} ккал</Text>
                 </View>
 
                 <View style={[styles.iconContainer, { backgroundColor: iconColor + '20' }]}>
                     <Flame
-                        size={50}
+                        size={42}
                         color={iconColor}
                         strokeWidth={2.5}
                     />
                 </View>
             </View>
-
-
 
             <View style={styles.progressContainer}>
                 <View style={styles.progressBar}>
@@ -48,7 +47,7 @@ export const DailyGoal = ({
                     />
                 </View>
                 <View style={styles.progressTextContainer}>
-                    <Text style={styles.caloriesText}>{currentCalories} kcal</Text>
+                    <Text style={styles.caloriesText}>{currentCalories} ккал</Text>
                     <Text style={styles.percentageText}>{Math.round(percentage)}%</Text>
                 </View>
             </View>
@@ -67,6 +66,10 @@ const createStyles = (theme: any, FONTS: any) => StyleSheet.create({
         justifyContent: "space-between",
         alignItems: "center",
         marginBottom: 8,
+        gap: 12,
+    },
+    textBlock: {
+        flex: 1,
     },
     title: {
         ...FONTS.textBig,
@@ -84,7 +87,8 @@ const createStyles = (theme: any, FONTS: any) => StyleSheet.create({
     subtitle: {
         ...FONTS.text,
         fontFamily: "Poppins",
-        marginBottom: 16,
+        marginBottom: 0,
+        color: theme.text.secondary,
     },
     progressContainer: {
         marginTop: 8,
@@ -112,6 +116,5 @@ const createStyles = (theme: any, FONTS: any) => StyleSheet.create({
     percentageText: {
         ...FONTS.textBig,
         fontFamily: "Poppins",
-
     },
 });

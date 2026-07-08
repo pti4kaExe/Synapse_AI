@@ -134,11 +134,46 @@ def generate_recommendation(bmi: float, analysis: Dict, health_score: int, df: p
     
     return " ".join(recommendations)
 
+def build_data_quality(df: pd.DataFrame) -> Dict:
+    """Summarize which metrics were actually present in uploaded CSV files."""
+    metric_labels = {
+        "steps": "Шаги",
+        "calories": "Калории",
+        "heart_rate": "Пульс",
+        "sleep": "Сон",
+        "distance": "Дистанция",
+    }
+
+    metric_days = {}
+    for metric in metric_labels:
+        if metric in df.columns:
+            metric_days[metric] = int((df[metric].fillna(0) > 0).sum())
+        else:
+            metric_days[metric] = 0
+
+    available_metrics = [
+        label for metric, label in metric_labels.items()
+        if metric_days.get(metric, 0) > 0
+    ]
+    missing_metrics = [
+        label for metric, label in metric_labels.items()
+        if metric_days.get(metric, 0) == 0
+    ]
+
+    return {
+        "totalDays": int(len(df)),
+        "metricDays": metric_days,
+        "availableMetrics": available_metrics,
+        "missingMetrics": missing_metrics,
+        "hasRealData": any(days > 0 for days in metric_days.values()),
+    }
+
 async def analyze_health_data(request: AnalysisRequest):
     """Analyze health data and generate the final JSON response with OpenAI."""
 
     df = pd.DataFrame([item.model_dump() for item in request.healthData])
     df = df.fillna(0)
+    data_quality = build_data_quality(df)
 
     bmi = calculate_bmi(request.userProfile.height, request.userProfile.weight)
     analysis = analyze_metrics(df, request.userProfile.age)
@@ -181,5 +216,6 @@ async def analyze_health_data(request: AnalysisRequest):
             "risks": ai_result["risks"],
         },
         "data_stats": data_stats,
+        "dataQuality": data_quality,
         "timestamp": datetime.now().isoformat()
     }

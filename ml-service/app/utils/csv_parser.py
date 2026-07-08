@@ -27,7 +27,7 @@ class HealthDataParser:
         try:
             # Читаем CSV с правильным форматом
             df = pd.read_csv(file_path)
-            
+
             # Переименовываем колонки для соответствия нашей схеме
             df = df.rename(columns={
                 'date': 'date',
@@ -126,6 +126,28 @@ class HealthDataParser:
             df = pd.read_csv(file_path)
             
             # Анализируем сон по датам
+            if {'deepSleepTime', 'shallowSleepTime', 'REMTime'}.issubset(df.columns):
+                sleep_df = df.copy()
+                for column in ['deepSleepTime', 'shallowSleepTime', 'REMTime']:
+                    sleep_df[column] = pd.to_numeric(sleep_df[column], errors='coerce').fillna(0)
+
+                sleep_df['total_sleep_hours'] = (
+                    sleep_df['deepSleepTime'] +
+                    sleep_df['shallowSleepTime'] +
+                    sleep_df['REMTime']
+                ) / 60
+                sleep_df['deep_sleep_hours'] = sleep_df['deepSleepTime'] / 60
+                sleep_df['light_sleep_hours'] = sleep_df['shallowSleepTime'] / 60
+                sleep_df['rem_sleep_hours'] = sleep_df['REMTime'] / 60
+
+                return sleep_df[[
+                    'date',
+                    'total_sleep_hours',
+                    'light_sleep_hours',
+                    'deep_sleep_hours',
+                    'rem_sleep_hours'
+                ]]
+
             sleep_stats = []
             
             for date in df['date'].unique():
@@ -189,12 +211,17 @@ class HealthDataParser:
         }
         """
         all_data = {}
+
+        def as_file_list(value):
+            if not value:
+                return []
+            return value if isinstance(value, list) else [value]
         
         # 1. Парсим активность
-        if 'activity' in files:
-            activity_df = self.parse_activity_csv(files['activity'])
+        for activity_file in as_file_list(files.get('activity')):
+            activity_df = self.parse_activity_csv(activity_file)
             for _, row in activity_df.iterrows():
-                date = row['date']
+                date = str(row['date'])
                 if date not in all_data:
                     all_data[date] = {'date': date}
                 all_data[date]['steps'] = row.get('steps', 0)
@@ -202,20 +229,22 @@ class HealthDataParser:
                 all_data[date]['distance'] = row.get('distance', 0) / 1000  # в км
         
         # 2. Парсим пульс
-        if 'heartrate' in files:
-            hr_df = self.parse_heartrate_csv(files['heartrate'])
+        for heartrate_file in as_file_list(files.get('heartrate')):
+            hr_df = self.parse_heartrate_csv(heartrate_file)
             for _, row in hr_df.iterrows():
                 date = str(row['date'])
-                if date in all_data:
-                    all_data[date]['heart_rate'] = row.get('heart_rate_avg', 0)
+                if date not in all_data:
+                    all_data[date] = {'date': date}
+                all_data[date]['heart_rate'] = row.get('heart_rate_avg', 0)
         
         # 3. Парсим сон
-        if 'sleep' in files:
-            sleep_df = self.parse_sleep_csv(files['sleep'])
+        for sleep_file in as_file_list(files.get('sleep')):
+            sleep_df = self.parse_sleep_csv(sleep_file)
             for _, row in sleep_df.iterrows():
-                date = row['date']
-                if date in all_data:
-                    all_data[date]['sleep'] = row.get('total_sleep_hours', 0)
+                date = str(row['date'])
+                if date not in all_data:
+                    all_data[date] = {'date': date}
+                all_data[date]['sleep'] = row.get('total_sleep_hours', 0)
         
         # Конвертируем в список HealthDataPoint
         health_data = []

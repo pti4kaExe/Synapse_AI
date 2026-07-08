@@ -1,4 +1,4 @@
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { Alert, View, Text, Pressable, StyleSheet } from 'react-native';
 import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import Button from '@/src/components/common/Button';
@@ -9,9 +9,10 @@ import CustomInput from '@/src/components/ui/CustomInput';
 import { Line } from '@/src/components/common/Line';
 import { SocialButton } from '@/src/components/ui/SocialButton';
 import { useUserStore } from '@/src/store/userStore';
+import { signInWithGoogle } from '@/src/service/googleAuthService';
 
-import Google from "../../assets/images/Google.png"
-import Apple from "../../assets/images/Apple Inc.png"
+import Google from '../../assets/images/Google.png';
+import Apple from '../../assets/images/Apple Inc.png';
 
 interface FormData {
   name: string;
@@ -29,6 +30,7 @@ export default function RegisterScreen() {
   const { theme } = useTheme();
   const FONTS = createTextStyles(theme);
   const styles = createStyles(theme, FONTS);
+  const { setUser } = useUserStore();
   const [form, setForm] = useState<FormData>({
     name: '',
     email: '',
@@ -36,8 +38,7 @@ export default function RegisterScreen() {
   });
   const [agreed, setAgreed] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
-
-  const { setUser } = useUserStore();
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
   const updateForm = (field: keyof FormData, value: string) => {
     setForm({ ...form, [field]: value });
@@ -68,7 +69,7 @@ export default function RegisterScreen() {
     }
 
     if (!agreed) {
-      alert('Пожалуйста, согласитесь с условиями использования');
+      Alert.alert('Регистрация', 'Пожалуйста, согласитесь с условиями использования');
       return;
     }
 
@@ -78,8 +79,8 @@ export default function RegisterScreen() {
     }
 
     setErrors({});
-
     setUser({
+      authProvider: 'email',
       name: form.name,
       email: form.email,
       gender: null,
@@ -96,17 +97,47 @@ export default function RegisterScreen() {
     router.push('/(auth)/privacy-policy');
   };
 
-  const handleGoogleRegister = () => {
-    console.log('Register with Google');
+  const handleGoogleRegister = async () => {
+    if (isGoogleLoading) return;
+
+    setIsGoogleLoading(true);
+
+    try {
+      const googleUser = await signInWithGoogle();
+
+      if (!googleUser) {
+        return;
+      }
+
+      setUser({
+        id: googleUser.id,
+        googleId: googleUser.id,
+        avatarUrl: googleUser.picture,
+        authProvider: 'google',
+        name: googleUser.name,
+        email: googleUser.email,
+        gender: null,
+        age: '',
+        weight: '',
+        height: '',
+        healthGoal: '',
+      });
+
+      router.push('./additional-info');
+    } catch (error: any) {
+      Alert.alert('Google Sign-In', error.message || 'Не удалось войти через Google');
+    } finally {
+      setIsGoogleLoading(false);
+    }
   };
 
   const handleAppleRegister = () => {
-    console.log('Register with Apple');
+    Alert.alert('Apple Sign-In', 'Подключим после Google Sign-In.');
   };
 
   return (
     <Background style={styles.container}>
-      <View >
+      <View>
         <Text style={FONTS.title}>Создать аккаунт</Text>
         <Text style={FONTS.textBig}>Начните следить за здоровьем</Text>
       </View>
@@ -135,7 +166,7 @@ export default function RegisterScreen() {
           label="Пароль"
           value={form.password}
           onChangeText={(text) => updateForm('password', text)}
-          placeholder="••••••••"
+          placeholder="********"
           secureTextEntry
           icon="lock"
           error={errors.password}
@@ -166,18 +197,21 @@ export default function RegisterScreen() {
         variant="welcome"
       />
 
-      <Line text='Или зарегистрироваться с' />
+      <Line text="Или зарегистрироваться с" />
 
       <View style={styles.socialContainer}>
         <SocialButton
-          text='Google'
+          text="Google"
           icon={Google}
           onPress={handleGoogleRegister}
+          loading={isGoogleLoading}
+          disabled={isGoogleLoading}
         />
         <SocialButton
           text="Apple"
           icon={Apple}
           onPress={handleAppleRegister}
+          disabled={isGoogleLoading}
         />
       </View>
 
@@ -198,7 +232,6 @@ const createStyles = (theme: any, FONTS: any) => StyleSheet.create({
     flex: 1,
     paddingHorizontal: 20,
     marginTop: 24,
-
   },
   form: {
     marginVertical: 20,

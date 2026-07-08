@@ -5,7 +5,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { HealthAnalysis } from '@/src/service/healthApi';
 
 export interface UserData {
-    id?: number;
+    id?: number | string;
+    googleId?: string;
+    avatarUrl?: string;
+    authProvider?: 'email' | 'google' | 'apple';
     name: string;
     email: string;
     phone?: string;

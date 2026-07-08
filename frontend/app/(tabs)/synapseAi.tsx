@@ -17,6 +17,7 @@ export default function AIScreen() {
         profile: any;
         files: any[];
     } | null>(null);
+    const [autoOpenAnalysisKey, setAutoOpenAnalysisKey] = useState(0);
 
     const { checkSubscriptionStatus } = useSubscriptionStore();
 
@@ -39,14 +40,25 @@ export default function AIScreen() {
         checkSubscriptionStatus();
     };
 
+    const handleNewAnalysis = () => {
+        setShowChat(false);
+        setChatData(null);
+        setAutoOpenAnalysisKey(prev => prev + 1);
+        checkSubscriptionStatus();
+    };
+
     return (
         <Background withTabs scrollable={false} style={styles.container} >
             {!showChat ? (
-                <WelcomeHeader onAnalysisComplete={handleAnalysisComplete} />
+                <WelcomeHeader
+                    onAnalysisComplete={handleAnalysisComplete}
+                    autoOpenAnalysisKey={autoOpenAnalysisKey}
+                />
             ) : (
                 chatData && (
                     <ChatInterface
                         onBack={handleBackFromChat}
+                        onNewAnalysis={handleNewAnalysis}
                         initialData={chatData}
                     />
                 )

@@ -5,8 +5,10 @@ import { useTheme } from '@/src/themes/Context';
 import { createTextStyles } from '@/src/constants/TextStyles';
 import { GlassView } from '../common/GlassView';
 import GoalOptionButton, { GoalOption } from './GoalOptionButton';
+import { AnalysisResult, getBMICategoryText } from '@/src/utils/messageFormatters';
+import { RecommendationResponse } from '@/src/service/healthApi';
 
-export type MessageType = 'user' | 'assistant' | 'options';
+export type MessageType = 'user' | 'assistant' | 'options' | 'analysis' | 'recommendations';
 
 export interface Message {
     id: string;
@@ -14,6 +16,8 @@ export interface Message {
     content: string;
     timestamp: Date;
     options?: GoalOption[];
+    analysisResult?: AnalysisResult;
+    recommendationResult?: RecommendationResponse;
 }
 
 interface ChatMessageProps {
@@ -28,6 +32,172 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message, onOptionSelect }) =>
     const isUser = message.type === 'user';
     const isAssistant = message.type === 'assistant';
     const isOptions = message.type === 'options';
+    const isAnalysis = message.type === 'analysis';
+    const isRecommendations = message.type === 'recommendations';
+
+    const goalLabel: Record<string, string> = {
+        lose_weight: 'Похудение',
+        gain_mass: 'Набор массы',
+        maintain: 'Поддержание формы',
+    };
+
+    const weekDays: Array<[string, string]> = [
+        ['monday', 'Пн'],
+        ['tuesday', 'Вт'],
+        ['wednesday', 'Ср'],
+        ['thursday', 'Чт'],
+        ['friday', 'Пт'],
+        ['saturday', 'Сб'],
+        ['sunday', 'Вс'],
+    ];
+
+    const renderMetric = (label: string, value: string, status?: string) => (
+        <View style={styles.metricRow}>
+            <Text style={styles.metricLabel}>{label}</Text>
+            <Text style={styles.metricValue}>{value}</Text>
+            {status ? <Text style={styles.metricStatus}>{status}</Text> : null}
+        </View>
+    );
+
+    const renderAnalysisCard = (result: AnalysisResult) => {
+        const metricDays = result.dataQuality?.metricDays || {};
+        const availableMetrics = result.dataQuality?.availableMetrics || [];
+        const missingMetrics = result.dataQuality?.missingMetrics || [];
+        const score = Math.max(0, Math.min(100, result.healthScore || 0));
+
+        return (
+            <GlassView style={styles.analysisCard}>
+                <View style={styles.analysisHeader}>
+                    <View>
+                        <Text style={styles.analysisEyebrow}>Synapse AI</Text>
+                        <Text style={styles.analysisTitle}>Анализ готов</Text>
+                    </View>
+                    <View style={styles.scoreBadge}>
+                        <Text style={styles.scoreValue}>{score}</Text>
+                        <Text style={styles.scoreLabel}>/100</Text>
+                    </View>
+                </View>
+
+                <View style={styles.scoreTrack}>
+                    <View style={[styles.scoreFill, { width: `${score}%` }]} />
+                </View>
+
+                <View style={styles.summaryGrid}>
+                    <View style={styles.summaryItem}>
+                        <Text style={styles.summaryLabel}>ИМТ</Text>
+                        <Text style={styles.summaryValue}>{result.bmi}</Text>
+                        <Text style={styles.summaryHint}>{getBMICategoryText(result.bmiCategory)}</Text>
+                    </View>
+                    <View style={styles.summaryItem}>
+                        <Text style={styles.summaryLabel}>Период</Text>
+                        <Text style={styles.summaryValue}>{result.data_stats?.total_days || result.dataQuality?.totalDays || 0}</Text>
+                        <Text style={styles.summaryHint}>дней</Text>
+                    </View>
+                </View>
+
+                <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>Данные</Text>
+                    <Text style={styles.sectionText}>
+                        {availableMetrics.length ? `Найдено: ${availableMetrics.join(', ')}` : 'Полезные метрики не найдены'}
+                    </Text>
+                    {missingMetrics.length ? (
+                        <Text style={styles.warningText}>Не хватило: {missingMetrics.join(', ')}</Text>
+                    ) : null}
+                </View>
+
+                <View style={styles.metricList}>
+                    {renderMetric('Шаги', `${metricDays.steps || 0} дн.`, result.analysis?.steps?.message)}
+                    {renderMetric('Калории', `${metricDays.calories || 0} дн.`, result.analysis?.calories?.message)}
+                    {renderMetric('Пульс', `${metricDays.heart_rate || 0} дн.`, result.analysis?.heart_rate?.message)}
+                    {renderMetric('Сон', `${metricDays.sleep || 0} дн.`, result.analysis?.sleep?.message)}
+                </View>
+
+                <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>Рекомендация</Text>
+                    <Text style={styles.sectionText}>{result.recommendation}</Text>
+                </View>
+
+                <Text style={styles.disclaimerText}>
+                    Synapse AI не является врачом. Рекомендации носят информационный характер и не заменяют консультацию специалиста.
+                </Text>
+
+                <Text style={styles.timestamp}>
+                    {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </Text>
+            </GlassView>
+        );
+    };
+
+    const renderRecommendationsCard = (result: RecommendationResponse) => {
+        const savedCount = Array.isArray(result.workoutPlan) ? result.workoutPlan.length : 0;
+        const recommendations = Array.isArray(result.recommendations) ? result.recommendations.slice(0, 5) : [];
+
+        return (
+            <GlassView style={styles.planCard}>
+                <View style={styles.planHeader}>
+                    <View>
+                        <Text style={styles.analysisEyebrow}>План тренировок</Text>
+                        <Text style={styles.analysisTitle}>{goalLabel[result.goal] || result.goal}</Text>
+                    </View>
+                    <View style={styles.planBadge}>
+                        <Text style={styles.planBadgeValue}>{savedCount}</Text>
+                        <Text style={styles.planBadgeLabel}>трен.</Text>
+                    </View>
+                </View>
+
+                <Text style={styles.disclaimerText}>
+                    План создан AI и не является медицинским назначением. Остановитесь при ухудшении самочувствия.
+                </Text>
+
+                {recommendations.length > 0 && (
+                    <View style={styles.section}>
+                        <Text style={styles.sectionTitle}>Главные рекомендации</Text>
+                        {recommendations.map((item, index) => (
+                            <View key={`${index}-${item}`} style={styles.tipRow}>
+                                <Text style={styles.tipIndex}>{index + 1}</Text>
+                                <Text style={styles.tipText}>{item}</Text>
+                            </View>
+                        ))}
+                    </View>
+                )}
+
+                {result.weeklyPlan && (
+                    <View style={styles.section}>
+                        <Text style={styles.sectionTitle}>Неделя</Text>
+                        <View style={styles.weekList}>
+                            {weekDays.map(([key, label]) => {
+                                const value = result.weeklyPlan[key];
+                                if (!value) return null;
+
+                                return (
+                                    <View key={key} style={styles.weekRow}>
+                                        <Text style={styles.weekDay}>{label}</Text>
+                                        <Text style={styles.weekText}>{value}</Text>
+                                    </View>
+                                );
+                            })}
+                        </View>
+                    </View>
+                )}
+
+                {result.weeklyPlan?.recommendation ? (
+                    <View style={styles.planNote}>
+                        <Text style={styles.planNoteText}>{result.weeklyPlan.recommendation}</Text>
+                    </View>
+                ) : null}
+
+                <Text style={styles.savedText}>
+                    {savedCount > 0
+                        ? `Сохранено в раздел тренировок: ${savedCount}`
+                        : 'План готов. Можно уточнить его в чате.'}
+                </Text>
+
+                <Text style={styles.timestamp}>
+                    {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </Text>
+            </GlassView>
+        );
+    };
 
     return (
         <View style={[
@@ -36,6 +206,7 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message, onOptionSelect }) =>
         ]}>
             <View style={[
                 styles.messageWrapper,
+                (isAnalysis || isRecommendations) ? styles.analysisWrapper : null,
                 isUser ? styles.userWrapper : styles.assistantWrapper
             ]}>
                 {isOptions ? (
@@ -51,6 +222,10 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message, onOptionSelect }) =>
                             ))}
                         </View>
                     </GlassView>
+                ) : isAnalysis && message.analysisResult ? (
+                    renderAnalysisCard(message.analysisResult)
+                ) : isRecommendations && message.recommendationResult ? (
+                    renderRecommendationsCard(message.recommendationResult)
                 ) : (
                     <View style={[
                         styles.messageBubble,
@@ -86,6 +261,9 @@ const createStyles = (theme: any, FONTS: any) => StyleSheet.create({
     },
     messageWrapper: {
         maxWidth: '85%',
+    },
+    analysisWrapper: {
+        maxWidth: '94%',
     },
     userWrapper: {
         alignSelf: 'flex-end',
@@ -146,6 +324,262 @@ const createStyles = (theme: any, FONTS: any) => StyleSheet.create({
         flexDirection: 'column',
         justifyContent: 'space-around',
         gap: 8,
+    },
+    analysisCard: {
+        width: '100%',
+        padding: 16,
+        borderRadius: 20,
+        backgroundColor: theme.surfaceElevated,
+        borderWidth: 1,
+        borderColor: theme.border.accent,
+    },
+    planCard: {
+        width: '100%',
+        padding: 16,
+        borderRadius: 20,
+        backgroundColor: theme.surfaceElevated,
+        borderWidth: 1,
+        borderColor: theme.border.accent,
+    },
+    analysisHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        gap: 12,
+    },
+    analysisEyebrow: {
+        ...FONTS.textSm,
+        color: theme.primary2,
+        fontSize: 12,
+        marginBottom: 2,
+    },
+    analysisTitle: {
+        ...FONTS.cardTitle,
+        color: theme.text.primary,
+        fontSize: 20,
+        marginBottom: 0,
+    },
+    scoreBadge: {
+        minWidth: 72,
+        height: 72,
+        borderRadius: 36,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: theme.input,
+        borderWidth: 1,
+        borderColor: theme.primary2,
+    },
+    scoreValue: {
+        ...FONTS.cardTitle,
+        color: theme.primary2,
+        fontSize: 24,
+        marginBottom: 0,
+    },
+    scoreLabel: {
+        ...FONTS.textSm,
+        color: theme.text.muted,
+        fontSize: 11,
+        marginBottom: 0,
+    },
+    scoreTrack: {
+        height: 8,
+        borderRadius: 4,
+        backgroundColor: theme.inputBackground,
+        overflow: 'hidden',
+        marginTop: 14,
+        marginBottom: 14,
+    },
+    scoreFill: {
+        height: '100%',
+        borderRadius: 4,
+        backgroundColor: theme.primary2,
+    },
+    summaryGrid: {
+        flexDirection: 'row',
+        gap: 10,
+        marginBottom: 14,
+    },
+    summaryItem: {
+        flex: 1,
+        padding: 12,
+        borderRadius: 12,
+        backgroundColor: theme.inputBackground,
+        borderWidth: 1,
+        borderColor: theme.border.light,
+    },
+    summaryLabel: {
+        ...FONTS.textSm,
+        color: theme.text.muted,
+        fontSize: 12,
+        marginBottom: 4,
+    },
+    summaryValue: {
+        ...FONTS.cardTitle,
+        color: theme.text.primary,
+        fontSize: 19,
+        marginBottom: 2,
+    },
+    summaryHint: {
+        ...FONTS.textSm,
+        color: theme.text.secondary,
+        fontSize: 12,
+        marginBottom: 0,
+    },
+    section: {
+        marginTop: 8,
+    },
+    sectionTitle: {
+        ...FONTS.text,
+        color: theme.text.primary,
+        fontWeight: '700',
+        marginBottom: 6,
+    },
+    sectionText: {
+        ...FONTS.textSm,
+        color: theme.text.secondary,
+        lineHeight: 19,
+        marginBottom: 4,
+    },
+    warningText: {
+        ...FONTS.textSm,
+        color: theme.status.warning,
+        lineHeight: 18,
+        marginBottom: 4,
+    },
+    disclaimerText: {
+        ...FONTS.textSm,
+        color: theme.text.muted,
+        lineHeight: 17,
+        marginTop: 10,
+        marginBottom: 0,
+    },
+    metricList: {
+        gap: 8,
+        marginTop: 10,
+    },
+    metricRow: {
+        padding: 10,
+        borderRadius: 12,
+        backgroundColor: theme.input,
+        borderWidth: 1,
+        borderColor: theme.border.light,
+    },
+    metricLabel: {
+        ...FONTS.textSm,
+        color: theme.text.muted,
+        fontSize: 12,
+        marginBottom: 2,
+    },
+    metricValue: {
+        ...FONTS.text,
+        color: theme.text.primary,
+        fontWeight: '700',
+        marginBottom: 2,
+    },
+    metricStatus: {
+        ...FONTS.textSm,
+        color: theme.text.secondary,
+        lineHeight: 18,
+        marginBottom: 0,
+    },
+    planHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        gap: 12,
+        marginBottom: 10,
+    },
+    planBadge: {
+        minWidth: 68,
+        height: 68,
+        borderRadius: 34,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: theme.input,
+        borderWidth: 1,
+        borderColor: theme.primary2,
+    },
+    planBadgeValue: {
+        ...FONTS.cardTitle,
+        color: theme.primary2,
+        fontSize: 22,
+        marginBottom: 0,
+    },
+    planBadgeLabel: {
+        ...FONTS.textSm,
+        color: theme.text.muted,
+        fontSize: 11,
+        marginBottom: 0,
+    },
+    tipRow: {
+        flexDirection: 'row',
+        gap: 10,
+        paddingVertical: 8,
+        borderBottomWidth: 1,
+        borderBottomColor: theme.border.light,
+    },
+    tipIndex: {
+        width: 24,
+        height: 24,
+        borderRadius: 12,
+        textAlign: 'center',
+        textAlignVertical: 'center',
+        color: theme.white,
+        backgroundColor: theme.primary2,
+        fontSize: 12,
+        fontWeight: '700',
+    },
+    tipText: {
+        ...FONTS.textSm,
+        flex: 1,
+        color: theme.text.secondary,
+        lineHeight: 18,
+        marginBottom: 0,
+    },
+    weekList: {
+        gap: 8,
+    },
+    weekRow: {
+        flexDirection: 'row',
+        gap: 10,
+        padding: 10,
+        borderRadius: 12,
+        backgroundColor: theme.input,
+        borderWidth: 1,
+        borderColor: theme.border.light,
+    },
+    weekDay: {
+        width: 28,
+        color: theme.primary2,
+        fontWeight: '700',
+        fontSize: 13,
+    },
+    weekText: {
+        ...FONTS.textSm,
+        flex: 1,
+        color: theme.text.secondary,
+        lineHeight: 18,
+        marginBottom: 0,
+    },
+    planNote: {
+        marginTop: 10,
+        padding: 10,
+        borderRadius: 12,
+        backgroundColor: theme.inputBackground,
+        borderWidth: 1,
+        borderColor: theme.border.light,
+    },
+    planNoteText: {
+        ...FONTS.textSm,
+        color: theme.text.primary,
+        lineHeight: 18,
+        marginBottom: 0,
+    },
+    savedText: {
+        ...FONTS.textSm,
+        color: theme.primary2,
+        marginTop: 12,
+        marginBottom: 0,
     },
 });
 

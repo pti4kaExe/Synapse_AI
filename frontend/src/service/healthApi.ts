@@ -34,6 +34,13 @@ export interface HealthAnalysis {
         total_days: number;
         date_range: { from: string; to: string };
     };
+    dataQuality?: {
+        totalDays: number;
+        metricDays: Record<string, number>;
+        availableMetrics: string[];
+        missingMetrics: string[];
+        hasRealData: boolean;
+    };
     timestamp: string;
     userInfo?: {
         name: string;
@@ -42,7 +49,7 @@ export interface HealthAnalysis {
 }
 
 export interface RecommendationResponse {
-    workoutPlan: boolean;
+    workoutPlan: any[];
     success: boolean;
     goal: string;
     recommendations: string[];
@@ -60,6 +67,17 @@ export interface FileInfo {
 }
 
 // Создаем экземпляр axios с базовыми настройками
+export interface ChatHistoryMessage {
+    role: 'user' | 'assistant';
+    content: string;
+}
+
+export interface ChatResponse {
+    success: boolean;
+    message: string;
+    timestamp: string;
+}
+
 const api = axios.create({
     baseURL: API_URL,
     timeout: 30000, // 30 секунд
@@ -277,6 +295,34 @@ class HealthApi {
     /**
      * Обработка ошибок (вспомогательный метод)
      */
+    async sendChatMessage(
+        message: string,
+        userProfile: UserProfile,
+        analysisContext: any,
+        chatHistory: ChatHistoryMessage[] = []
+    ): Promise<ChatResponse> {
+        try {
+            const response = await api.post<ChatResponse>(
+                '/chat',
+                {
+                    message,
+                    userProfile,
+                    analysisContext,
+                    chatHistory,
+                },
+                {
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                }
+            );
+
+            return response.data;
+        } catch (error) {
+            return this.handleError(error, 'Не удалось получить ответ AI');
+        }
+    }
+
     private handleError(error: any, defaultMessage: string): never {
         if (axios.isAxiosError(error)) {
             if (error.code === 'ECONNABORTED') {

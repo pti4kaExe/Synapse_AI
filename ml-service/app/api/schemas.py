@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any
 from datetime import datetime
 
@@ -28,6 +28,21 @@ class RecommendationRequest(BaseModel):
     goal: str
     userProfile: UserProfile
     healthHistory: List[Dict[str, Any]]
+
+class ChatMessage(BaseModel):
+    role: str
+    content: str
+
+class ChatRequest(BaseModel):
+    message: str
+    userProfile: UserProfile
+    analysisContext: Optional[Dict[str, Any]] = None
+    chatHistory: List[ChatMessage] = Field(default_factory=list)
+
+class ChatResponse(BaseModel):
+    success: bool
+    message: str
+    timestamp: str
 
 class AnalysisResponse(BaseModel):
     success: bool

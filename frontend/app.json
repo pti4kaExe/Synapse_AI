@@ -26,7 +26,7 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.mottyik.synapse",
+      "package": "com.pti4kaexe.synapse",
       "permissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
@@ -84,6 +84,11 @@
     },
     "extra": {
       "router": {},
+      "googleClientIds": {
+        "web": "",
+        "ios": "",
+        "android": ""
+      },
       "eas": {
         "projectId": "69d8069c-4ab2-4b0b-8bd5-a0d300767160"
       }

@@ -8,6 +8,9 @@ import {
     TouchableOpacity,
     ActivityIndicator,
     Alert,
+    TextInput,
+    KeyboardAvoidingView,
+    Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -30,18 +33,19 @@ import { useWorkoutStore } from '@/src/store/workoutStore';
 
 interface ChatInterfaceProps {
     onBack: () => void;
+    onNewAnalysis?: () => void;
     initialData: {
         profile: any;
         files: any[];
     };
 }
 
-const ChatInterface: React.FC<ChatInterfaceProps> = ({ onBack, initialData }) => {
+const ChatInterface: React.FC<ChatInterfaceProps> = ({ onBack, onNewAnalysis, initialData }) => {
     const { theme } = useTheme();
     const FONTS = createTextStyles(theme);
     const styles = createStyles(theme, FONTS);
     const router = useRouter();
-    const { user } = useUserStore();
+    const { user, setLastAnalysis } = useUserStore();
     const {
         canPerformAnalysis,
         getRemainingTime,
@@ -54,6 +58,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onBack, initialData }) =>
     const [isTyping, setIsTyping] = useState(false);
     const [showSubscriptionModal, setShowSubscriptionModal] = useState(false);
     const [analysisCompleted, setAnalysisCompleted] = useState(false);
+    const [inputText, setInputText] = useState('');
+    const [analysisContext, setAnalysisContext] = useState<any>(initialData);
 
     const flatListRef = useRef<FlatList>(null);
 
@@ -83,9 +89,11 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onBack, initialData }) =>
         router.push('/(monetization)/subscription');
     };
 
+    const createMessageId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
     const addUserMessage = useCallback((content: string) => {
         const message: Message = {
-            id: Date.now().toString(),
+            id: createMessageId(),
             type: 'user',
             content,
             timestamp: new Date(),
@@ -95,7 +103,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onBack, initialData }) =>
 
     const addAssistantMessage = useCallback((content: string) => {
         const message: Message = {
-            id: Date.now().toString(),
+            id: createMessageId(),
             type: 'assistant',
             content,
             timestamp: new Date(),
@@ -103,9 +111,31 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onBack, initialData }) =>
         setMessages(prev => [...prev, message]);
     }, []);
 
+    const addAnalysisMessage = useCallback((content: string, analysisResult: any) => {
+        const message: Message = {
+            id: createMessageId(),
+            type: 'analysis',
+            content,
+            timestamp: new Date(),
+            analysisResult,
+        };
+        setMessages(prev => [...prev, message]);
+    }, []);
+
+    const addRecommendationsMessage = useCallback((content: string, recommendationResult: any) => {
+        const message: Message = {
+            id: createMessageId(),
+            type: 'recommendations',
+            content,
+            timestamp: new Date(),
+            recommendationResult,
+        };
+        setMessages(prev => [...prev, message]);
+    }, []);
+
     const addOptionsMessage = useCallback((content: string, options: GoalOption[]) => {
         const message: Message = {
-            id: Date.now().toString(),
+            id: createMessageId(),
             type: 'options',
             content,
             timestamp: new Date(),
@@ -135,9 +165,11 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onBack, initialData }) =>
                     }
 
                     setAnalysisCompleted(true);
+                    setAnalysisContext(result);
+                    setLastAnalysis(result);
 
                     const analysisMessage = formatAnalysisMessage(result, initialData.profile.name);
-                    addAssistantMessage(analysisMessage);
+                    addAnalysisMessage(analysisMessage, result);
 
                     setTimeout(() => {
                         addOptionsMessage('Выберите вашу цель:', GOAL_OPTIONS);
@@ -170,7 +202,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onBack, initialData }) =>
                 }
 
                 const recommendationsMessage = formatRecommendationsMessage(result);
-                addAssistantMessage(recommendationsMessage);
+                addRecommendationsMessage(recommendationsMessage, result);
 
                 setTimeout(() => {
                     addOptionsMessage('Что дальше?', NEXT_STEP_OPTIONS);
@@ -183,6 +215,51 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onBack, initialData }) =>
     };
 
 
+    const handleSendMessage = async () => {
+        const text = inputText.trim();
+        if (!text || isTyping) return;
+
+        const chatHistory = messages
+            .filter((message) => message.type === 'user' || message.type === 'assistant')
+            .slice(-10)
+            .map((message) => ({
+                role: message.type as 'user' | 'assistant',
+                content: message.content,
+            }));
+
+        setInputText('');
+        addUserMessage(text);
+        setIsTyping(true);
+
+        try {
+            const result = await chatService.sendMessage(
+                text,
+                initialData.profile,
+                analysisContext,
+                chatHistory
+            );
+
+            setIsTyping(false);
+            addAssistantMessage(result.message);
+        } catch (error: any) {
+            setIsTyping(false);
+            Alert.alert('Ошибка', error.message || 'Не удалось получить ответ AI');
+        }
+    };
+
+    const requestNewAnalysisFiles = () => {
+        setMessages([]);
+        setAnalysisCompleted(false);
+        setAnalysisContext(null);
+
+        if (onNewAnalysis) {
+            onNewAnalysis();
+            return;
+        }
+
+        onBack();
+    };
+
     const handleOptionSelect = (option: GoalOption) => {
         const hasValidSubscription = checkSubscriptionStatus();
 
@@ -192,9 +269,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onBack, initialData }) =>
                 return;
             }
             if (option.id === 'restart') {
-                setMessages([]);
-                setAnalysisCompleted(false);
-                startChat();
+                requestNewAnalysisFiles();
                 return;
             } else if (option.id === 'another') {
                 addOptionsMessage('Выберите другую цель:', GOAL_OPTIONS);
@@ -207,9 +282,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onBack, initialData }) =>
                 setShowSubscriptionModal(true);
                 return;
             }
-            setMessages([]);
-            setAnalysisCompleted(false);
-            startChat();
+            requestNewAnalysisFiles();
         } else if (option.id === 'another') {
             addOptionsMessage('Выберите другую цель:', GOAL_OPTIONS);
         } else {
@@ -272,6 +345,33 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onBack, initialData }) =>
                         ) : null
                     }
                 />
+
+                <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+                    <View style={styles.composer}>
+                        <TextInput
+                            style={styles.input}
+                            value={inputText}
+                            onChangeText={setInputText}
+                            placeholder="Спросите Synapse AI..."
+                            placeholderTextColor={theme.text.muted}
+                            multiline
+                            maxLength={1000}
+                            editable={!isTyping}
+                            returnKeyType="send"
+                            onSubmitEditing={handleSendMessage}
+                        />
+                        <TouchableOpacity
+                            style={[
+                                styles.sendButton,
+                                (!inputText.trim() || isTyping) && styles.sendButtonDisabled
+                            ]}
+                            onPress={handleSendMessage}
+                            disabled={!inputText.trim() || isTyping}
+                        >
+                            <Ionicons name="send" size={20} color={theme.white} />
+                        </TouchableOpacity>
+                    </View>
+                </KeyboardAvoidingView>
             </View>
 
             <SubscriptionModal
@@ -340,6 +440,42 @@ const createStyles = (theme: any, FONTS: any) => StyleSheet.create({
         paddingVertical: 16,
         paddingHorizontal: 12,
         flexGrow: 1,
+    },
+    composer: {
+        flexDirection: 'row',
+        alignItems: 'flex-end',
+        gap: 10,
+        paddingHorizontal: 14,
+        paddingTop: 10,
+        paddingBottom: 12,
+        backgroundColor: theme.glassBg,
+        borderTopWidth: 0,
+    },
+    input: {
+        ...FONTS.text,
+        flex: 1,
+        minHeight: 44,
+        maxHeight: 110,
+        paddingHorizontal: 14,
+        paddingVertical: 10,
+        borderRadius: 16,
+        backgroundColor: theme.inputBackground,
+        borderWidth: 1,
+        borderColor: theme.border.light,
+        color: theme.text.primary,
+        fontSize: 15,
+        lineHeight: 20,
+    },
+    sendButton: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: theme.primary2,
+    },
+    sendButtonDisabled: {
+        opacity: 0.45,
     },
     typingContainer: {
         flexDirection: 'row',

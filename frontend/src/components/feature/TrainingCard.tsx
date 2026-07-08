@@ -1,4 +1,3 @@
-// src/components/feature/TrainingCard.tsx
 import { Href, router } from "expo-router";
 import { Image, Text, TouchableOpacity, StyleSheet, ImageSourcePropType, View } from "react-native";
 import { Ionicons } from '@expo/vector-icons';
@@ -39,17 +38,18 @@ export const TrainingCard = ({
         }
     };
 
-    const getDifficultyColor = (difficulty: string) => {
-        switch (difficulty.toLowerCase()) {
-            case 'легкий': return theme.status.success;
-            case 'средний': return theme.status.warning;
-            case 'сложный': return theme.status.error;
-            default: return theme.text.muted;
-        }
+    const getDifficultyColor = (value: string) => {
+        const normalized = value.toLowerCase();
+        if (['легкий', 'лёгкий', 'light'].includes(normalized)) return theme.status.success;
+        if (['средний', 'medium'].includes(normalized)) return theme.status.warning;
+        if (['сложный', 'hard'].includes(normalized)) return theme.status.error;
+        return theme.text.muted;
     };
 
+    const difficultyColor = getDifficultyColor(difficulty);
+
     return (
-        <TouchableOpacity onPress={handlePress} style={styles.wrapper}>
+        <TouchableOpacity onPress={handlePress} style={styles.wrapper} activeOpacity={0.8}>
             <GlassView
                 variant="card"
                 style={[
@@ -82,8 +82,8 @@ export const TrainingCard = ({
                             <Text style={[FONTS.textSm, styles.detailText]}>{calories}</Text>
                         </View>
 
-                        <View style={[styles.difficultyBadge, { backgroundColor: getDifficultyColor(difficulty) + '20' }]}>
-                            <Text style={[FONTS.textSm, styles.difficultyText, { color: getDifficultyColor(difficulty) }]}>
+                        <View style={[styles.difficultyBadge, { backgroundColor: difficultyColor + '20' }]}>
+                            <Text style={[FONTS.textSm, styles.difficultyText, { color: difficultyColor }]}>
                                 {difficulty}
                             </Text>
                         </View>
@@ -131,6 +131,7 @@ const createStyles = (theme: any, FONTS: any) => StyleSheet.create({
         justifyContent: 'space-between',
         alignItems: 'center',
         marginBottom: 4,
+        gap: 8,
     },
     title: {
         color: theme.text.primary,
@@ -140,6 +141,7 @@ const createStyles = (theme: any, FONTS: any) => StyleSheet.create({
         flexDirection: "row",
         alignItems: "center",
         gap: 12,
+        flexWrap: 'wrap',
     },
     detailItem: {
         flexDirection: "row",

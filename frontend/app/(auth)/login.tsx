@@ -1,4 +1,4 @@
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { Alert, View, Text, Pressable, StyleSheet } from 'react-native';
 import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import Button from '@/src/components/common/Button';
@@ -8,11 +8,11 @@ import { useTheme } from '@/src/themes/Context';
 import CustomInput from '@/src/components/ui/CustomInput';
 import { Line } from '@/src/components/common/Line';
 import { SocialButton } from '@/src/components/ui/SocialButton';
-
-import Google from "../../assets/images/Google.png"
-import Apple from "../../assets/images/Apple Inc.png"
+import { signInWithGoogle } from '@/src/service/googleAuthService';
 import { useUserStore } from '@/src/store/userStore';
 
+import Google from '../../assets/images/Google.png';
+import Apple from '../../assets/images/Apple Inc.png';
 
 interface Errors {
     email?: string;
@@ -27,6 +27,7 @@ export default function LoginScreen() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [errors, setErrors] = useState<Errors>({});
+    const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
     const handleLogin = () => {
         const newErrors: Errors = {};
@@ -36,7 +37,7 @@ export default function LoginScreen() {
         } else {
             const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
             if (!emailRegex.test(email)) {
-                newErrors.email = 'Введите корректный email (пример: name@domain.com)';
+                newErrors.email = 'Введите корректный email';
             }
         }
 
@@ -52,10 +53,10 @@ export default function LoginScreen() {
         }
 
         setErrors({});
-
         setUser({
-            name: "Пользователь",
-            email: email,
+            authProvider: 'email',
+            name: 'Пользователь',
+            email,
             gender: null,
             age: '',
             weight: '',
@@ -65,28 +66,44 @@ export default function LoginScreen() {
         router.replace('/(tabs)');
     };
 
-    const handleGoogleLogin = () => {
-        console.log('Login with Google');
-        // Здесь будет логика входа через Google
-        // После успешного входа сохраняем данные
-        setUser({
-            name: 'Google User', // Имя из Google
-            email: 'user@gmail.com', // Email из Google
-            gender: null,
-            age: '',
-            weight: '',
-            height: '',
-            healthGoal: '',
-        });
-        router.replace('/(tabs)');
+    const handleGoogleLogin = async () => {
+        if (isGoogleLoading) return;
+
+        setIsGoogleLoading(true);
+
+        try {
+            const googleUser = await signInWithGoogle();
+
+            if (!googleUser) {
+                return;
+            }
+
+            setUser({
+                id: googleUser.id,
+                googleId: googleUser.id,
+                avatarUrl: googleUser.picture,
+                authProvider: 'google',
+                name: googleUser.name,
+                email: googleUser.email,
+                gender: null,
+                age: '',
+                weight: '',
+                height: '',
+                healthGoal: '',
+            });
+            router.replace('/(tabs)');
+        } catch (error: any) {
+            Alert.alert('Google Sign-In', error.message || 'Не удалось войти через Google');
+        } finally {
+            setIsGoogleLoading(false);
+        }
     };
 
     const handleAppleLogin = () => {
-        console.log('Login with Apple');
-        // Здесь будет логика входа через Apple
         setUser({
-            name: 'Apple User', // Имя из Apple
-            email: 'user@icloud.com', // Email из Apple
+            authProvider: 'apple',
+            name: 'Apple User',
+            email: 'user@icloud.com',
             gender: null,
             age: '',
             weight: '',
@@ -95,7 +112,6 @@ export default function LoginScreen() {
         });
         router.replace('/(tabs)');
     };
-
 
     return (
         <Background style={styles.container}>
@@ -150,18 +166,21 @@ export default function LoginScreen() {
                 variant="welcome"
             />
 
-            <Line text='Или продолжить с' />
+            <Line text="Или продолжить с" />
 
             <View style={styles.socialContainer}>
                 <SocialButton
-                    text='Google'
+                    text="Google"
                     icon={Google}
                     onPress={handleGoogleLogin}
+                    loading={isGoogleLoading}
+                    disabled={isGoogleLoading}
                 />
                 <SocialButton
                     text="Apple"
                     icon={Apple}
                     onPress={handleAppleLogin}
+                    disabled={isGoogleLoading}
                 />
             </View>
 

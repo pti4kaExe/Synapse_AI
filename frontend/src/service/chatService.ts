@@ -1,5 +1,5 @@
 // src/services/chatService.ts
-import healthApi, { UserProfile, HealthAnalysis, RecommendationResponse } from './healthApi';
+import healthApi, { UserProfile, HealthAnalysis, RecommendationResponse, ChatHistoryMessage, ChatResponse } from './healthApi';
 
 class ChatService {
     /**
@@ -35,6 +35,20 @@ class ChatService {
     /**
      * Проверка соединения с сервером
      */
+    async sendMessage(
+        message: string,
+        profile: UserProfile,
+        analysisContext: any,
+        chatHistory: ChatHistoryMessage[]
+    ): Promise<ChatResponse> {
+        try {
+            return await healthApi.sendChatMessage(message, profile, analysisContext, chatHistory);
+        } catch (error) {
+            console.error('AI chat error:', error);
+            throw error;
+        }
+    }
+
     async testConnection(): Promise<boolean> {
         return healthApi.testConnection();
     }

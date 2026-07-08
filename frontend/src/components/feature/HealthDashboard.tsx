@@ -3,6 +3,7 @@ import { View, Text, StyleSheet } from "react-native";
 import { useTheme } from '@/src/themes/Context';
 import Svg, { Circle as SvgCircle } from "react-native-svg";
 import { GlassView } from "../common/GlassView";
+import { useUserStore } from "@/src/store/userStore";
 
 const SIZE = 92;
 const STROKE = 8;
@@ -16,10 +17,9 @@ interface CircleProps {
 }
 
 function Circle({ percent, label, color }: CircleProps) {
-    const { theme } = useTheme(); 
-    const styles = createCircleStyles(theme); 
-
-    const value = Math.max(0, Math.min(100, percent));
+    const { theme } = useTheme();
+    const styles = createCircleStyles(theme);
+    const value = Math.max(0, Math.min(100, Math.round(percent)));
     const strokeDashoffset = CIRCUMFERENCE - (value / 100) * CIRCUMFERENCE;
 
     return (
@@ -56,7 +56,6 @@ function Circle({ percent, label, color }: CircleProps) {
     );
 }
 
-// Стили для Circle компонента
 const createCircleStyles = (theme: any) => StyleSheet.create({
     circleWrap: {
         width: SIZE,
@@ -93,22 +92,30 @@ const createCircleStyles = (theme: any) => StyleSheet.create({
     },
 });
 
-export default function HealthDashboard() {
-    const { theme } = useTheme(); // ВАЖНО: получаем тему здесь!
-    const styles = createDashboardStyles(theme); // создаем стили для Dashboard
+const toPercent = (value: number, target: number) => {
+    if (!value || !target) return 0;
+    return Math.min(100, (value / target) * 100);
+};
 
-    const steps = 38;
-    const calories = 75;
-    const sleep = 100;
+export default function HealthDashboard() {
+    const { theme } = useTheme();
+    const styles = createDashboardStyles(theme);
+    const { lastAnalysis } = useUserStore();
+
+    const stepsValue = lastAnalysis?.analysis?.steps?.value || 0;
+    const caloriesValue = lastAnalysis?.analysis?.calories?.value || 0;
+    const sleepValue = lastAnalysis?.analysis?.sleep?.value || 0;
+    const heartRateValue = lastAnalysis?.analysis?.heart_rate?.value || 0;
+
+    const steps = toPercent(stepsValue, 10000);
+    const calories = toPercent(caloriesValue, 2500);
+    const sleep = toPercent(sleepValue, 8);
 
     const days = [
-        { d: "Пн", n: 3, active: true },
-        { d: "Вт", n: 4, active: true },
-        { d: "Ср", n: 5, active: true },
-        { d: "Чт", n: 6, active: true },
-        { d: "Пт", n: 7, active: false },
-        { d: "Сб", n: 8, active: false },
-        { d: "Вс", n: 9, active: false },
+        { d: "Шаги", n: "S", active: stepsValue > 0 },
+        { d: "Ккал", n: "C", active: caloriesValue > 0 },
+        { d: "Сон", n: "Z", active: sleepValue > 0 },
+        { d: "Пульс", n: "H", active: heartRateValue > 0 },
     ];
 
     return (
@@ -132,22 +139,22 @@ export default function HealthDashboard() {
                 borderColor={theme.border.light}
                 style={styles.diary}
             >
-                <Text style={styles.diaryTitle}>Ваш дневник здоровья</Text>
+                <Text style={styles.diaryTitle}>
+                    {lastAnalysis ? `Последний анализ: ${lastAnalysis.healthScore}/100` : 'Загрузите данные в Synapse AI'}
+                </Text>
                 <View style={styles.daysRow}>
-                    {days.map((d, i) => (
-                        <View key={i} style={styles.day}>
-                            <Text style={styles.dayText}>{d.d}</Text>
+                    {days.map((item) => (
+                        <View key={item.d} style={styles.day}>
+                            <Text style={styles.dayText}>{item.d}</Text>
                             <GlassView
                                 variant="chip"
                                 intensity={25}
                                 borderRadius={999}
-                                style={[
-                                    styles.dayCircle,
-                                ]}
+                                style={styles.dayCircle}
                             >
-                                <Text style={styles.dayNumber}>{d.n}</Text>
+                                <Text style={styles.dayNumber}>{item.n}</Text>
                             </GlassView>
-                            {d.active && <Text style={styles.tick}>✓</Text>}
+                            {item.active && <Text style={styles.tick}>✓</Text>}
                         </View>
                     ))}
                 </View>
@@ -156,7 +163,6 @@ export default function HealthDashboard() {
     );
 }
 
-// Стили для основного компонента
 const createDashboardStyles = (theme: any) => StyleSheet.create({
     container: {
         marginTop: 20,
@@ -184,6 +190,7 @@ const createDashboardStyles = (theme: any) => StyleSheet.create({
     },
     day: {
         alignItems: "center",
+        minWidth: 52,
     },
     dayText: {
         color: theme.text.tertiary,
@@ -196,10 +203,6 @@ const createDashboardStyles = (theme: any) => StyleSheet.create({
         height: 36,
         justifyContent: "center",
         alignItems: "center",
-    },
-    dayActive: {
-        backgroundColor: "rgba(77, 159, 255, 0.2)",
-        borderColor: theme.primary2,
     },
     dayNumber: {
         color: theme.text.primary,

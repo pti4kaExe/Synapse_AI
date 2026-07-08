@@ -158,7 +158,7 @@ const CSVUploader: React.FC<CSVUploaderProps> = ({ onFilesSelected, selectedFile
             if (Platform.OS === 'android') {
                 await IntentLauncher.startActivityAsync(
                     IntentLauncher.ActivityAction.APPLICATION_DETAILS_SETTINGS,
-                    { data: 'package:com.mottyik.synapse' }
+                    { data: 'package:com.pti4kaexe.synapse' }
                 );
             } else {
                 await Linking.openURL('app-settings:');

@@ -162,6 +162,63 @@ class HealthOpenAIClient:
             ),
         )
 
+    async def generate_chat_response(
+        self,
+        *,
+        message: str,
+        user_profile: Dict[str, Any],
+        analysis_context: Optional[Dict[str, Any]],
+        chat_history: List[Dict[str, str]],
+    ) -> str:
+        context_payload = {
+            "userProfile": user_profile,
+            "latestAnalysis": analysis_context or {},
+        }
+        safe_history = [
+            {
+                "role": item.get("role") if item.get("role") in {"user", "assistant"} else "user",
+                "content": str(item.get("content", ""))[:1500],
+            }
+            for item in chat_history[-10:]
+            if item.get("content")
+        ]
+
+        messages = [
+            {
+                "role": "system",
+                "content": (
+                    "You are Synapse AI, a careful Russian-speaking fitness and wellness assistant. "
+                    "Use the user's profile and latest analysis context when it is relevant. "
+                    "Answer naturally and practically in Russian. "
+                    "Do not diagnose diseases or prescribe treatment. "
+                    "If the question may be medical, recommend consulting a clinician. "
+                    "Keep answers concise: 3-6 short paragraphs or a compact list."
+                ),
+            },
+            {
+                "role": "system",
+                "content": f"User health context JSON: {_compact_json(context_payload)}",
+            },
+            *safe_history,
+            {"role": "user", "content": message},
+        ]
+
+        try:
+            response = await self.client.chat.completions.create(
+                model=self.model,
+                messages=messages,
+                temperature=0.35,
+                max_tokens=1200,
+                extra_body={"thinking": {"type": self.thinking}},
+            )
+        except OpenAIError as exc:
+            raise OpenAIClientError(f"DeepSeek API request failed: {exc}") from exc
+
+        content = response.choices[0].message.content
+        if not content:
+            raise OpenAIClientError("DeepSeek API returned an empty response")
+        return content.strip()
+
     async def _request_json(self, *, name: str, schema: Dict[str, Any], system: str, user: str) -> Dict[str, Any]:
         try:
             response = await self.client.chat.completions.create(

@@ -1,5 +1,5 @@
 // src/components/ai/WelcomeHeader.tsx
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Image } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '@/src/themes/Context';
@@ -13,15 +13,17 @@ import SubscriptionModal from '../feature/SubscriptionModal';
 interface WelcomeHeaderProps {
     hasMessages?: boolean;
     onAnalysisComplete?: (data: { profile: any; files: any[] }) => void;
+    autoOpenAnalysisKey?: number;
 }
 
-const WelcomeHeader: React.FC<WelcomeHeaderProps> = ({ hasMessages, onAnalysisComplete }) => {
+const WelcomeHeader: React.FC<WelcomeHeaderProps> = ({ hasMessages, onAnalysisComplete, autoOpenAnalysisKey = 0 }) => {
     const { theme } = useTheme();
     const FONTS = createTextStyles(theme);
     const styles = createStyles(theme, FONTS);
     const router = useRouter();
     const [modalVisible, setModalVisible] = useState(false);
     const [subscriptionModalVisible, setSubscriptionModalVisible] = useState(false);
+    const lastAutoOpenKey = useRef(0);
     const [forceUpdate, setForceUpdate] = useState(0); // Для принудительного обновления
 
     const {
@@ -71,6 +73,17 @@ const WelcomeHeader: React.FC<WelcomeHeaderProps> = ({ hasMessages, onAnalysisCo
         }
     };
 
+    useEffect(() => {
+        if (autoOpenAnalysisKey > 0 && autoOpenAnalysisKey !== lastAutoOpenKey.current) {
+            lastAutoOpenKey.current = autoOpenAnalysisKey;
+            const timer = setTimeout(() => {
+                handleAnalysisPress();
+            }, 0);
+
+            return () => clearTimeout(timer);
+        }
+    }, [autoOpenAnalysisKey]);
+
     const handleSubscribe = () => {
         setSubscriptionModalVisible(false);
         router.push('/(monetization)/subscription');
@@ -87,6 +100,10 @@ const WelcomeHeader: React.FC<WelcomeHeaderProps> = ({ hasMessages, onAnalysisCo
 
                 <Text style={styles.description}>
                     Проведите анализ ваших данных о здоровье и получите персональные рекомендации
+                </Text>
+
+                <Text style={styles.disclaimer}>
+                    Synapse AI не является врачом. Рекомендации носят информационный характер.
                 </Text>
 
                 <View style={styles.buttonContainer}>
@@ -142,10 +159,19 @@ const createStyles = (theme: any, FONTS: any) => StyleSheet.create({
         ...FONTS.text,
         fontSize: 16,
         textAlign: 'center',
-        marginBottom: 32,
+        marginBottom: 12,
         color: theme.text.secondary,
         paddingHorizontal: 20,
         lineHeight: 22,
+    },
+    disclaimer: {
+        ...FONTS.textSm,
+        fontSize: 12,
+        textAlign: 'center',
+        color: theme.text.muted,
+        paddingHorizontal: 20,
+        lineHeight: 17,
+        marginBottom: 24,
     },
     buttonContainer: {
         width: '100%',

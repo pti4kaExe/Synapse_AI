@@ -9,8 +9,9 @@ import re
 from app.utils.csv_parser import HealthDataParser
 from app.models.health_analyzer import analyze_health_data
 from app.models.workout import Workout, WorkoutStorage
-from app.api.schemas import AnalysisRequest, UserProfile, HealthDataPoint, RecommendationRequest
+from app.api.schemas import AnalysisRequest, UserProfile, HealthDataPoint, RecommendationRequest, ChatRequest
 from app.models.recommender import get_recommendations
+from app.services.openai_client import HealthOpenAIClient, OpenAIClientError
 import json
 
 router = APIRouter()
@@ -137,23 +138,28 @@ async def analyze(
         
         if files_info:
             # Собираем пути к файлам
-            files_dict = {}
+            files_dict = {
+                'activity': [],
+                'heartrate': [],
+                'sleep': [],
+                'profile': []
+            }
             for file_info in files_info:
                 file_path = os.path.join(UPLOAD_DIR, file_info['savedAs'])
                 if os.path.exists(file_path):
                     # Определяем тип файла по имени
                     filename = file_info['originalName'].lower()
                     if 'activity' in filename:
-                        files_dict['activity'] = file_path
+                        files_dict['activity'].append(file_path)
                     elif 'heartrate' in filename:
-                        files_dict['heartrate'] = file_path
+                        files_dict['heartrate'].append(file_path)
                     elif 'sleep' in filename:
-                        files_dict['sleep'] = file_path
+                        files_dict['sleep'].append(file_path)
                     elif 'profile' in filename:
-                        files_dict['profile'] = file_path
+                        files_dict['profile'].append(file_path)
             
             # Парсим данные
-            if files_dict:
+            if any(files_dict.values()):
                 health_data = parser.merge_all_health_data(user_id, files_dict)
         
         # Если нет данных из файлов, создаем тестовые
@@ -279,6 +285,28 @@ async def get_recommendations_endpoint(request: RecommendationRequest):
     
 
 # Проверка здоровья
+@router.post("/chat")
+async def chat_with_ai(request: ChatRequest):
+    try:
+        answer = await HealthOpenAIClient().generate_chat_response(
+            message=request.message,
+            user_profile=request.userProfile.model_dump(),
+            analysis_context=request.analysisContext,
+            chat_history=[message.model_dump() for message in request.chatHistory],
+        )
+
+        return {
+            "success": True,
+            "message": answer,
+            "timestamp": datetime.now().isoformat(),
+        }
+    except OpenAIClientError as e:
+        print(f"AI chat error: {str(e)}")
+        raise HTTPException(status_code=503, detail="AI assistant is temporarily unavailable")
+    except Exception as e:
+        print(f"Chat error: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 @router.get("/health")
 async def health_check():
     return {
