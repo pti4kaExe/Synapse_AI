@@ -44,6 +44,30 @@ class ChatResponse(BaseModel):
     message: str
     timestamp: str
 
+class AuthRegisterRequest(BaseModel):
+    name: str
+    email: str
+    password: str
+
+class AuthLoginRequest(BaseModel):
+    email: str
+    password: str
+
+class UserUpdateRequest(BaseModel):
+    name: Optional[str] = None
+    gender: Optional[str] = None
+    age: Optional[str] = None
+    weight: Optional[str] = None
+    height: Optional[str] = None
+    healthGoal: Optional[str] = None
+    avatarUrl: Optional[str] = None
+
+class AuthResponse(BaseModel):
+    success: bool
+    user: Dict[str, Any]
+    token: str
+    message: str
+
 class AnalysisResponse(BaseModel):
     success: bool
     healthScore: int

@@ -38,7 +38,7 @@ if __name__ == "__main__":
 
     import socket
     hostname = socket.gethostname()
-    SERVER_URL = "192.168.0.105"  #Это мой айпи, замените его на свой
+    SERVER_URL = socket.gethostbyname(hostname)
 
     
     print("=" * 50)

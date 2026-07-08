@@ -89,6 +89,7 @@
         "ios": "",
         "android": ""
       },
+      "apiUrl": "",
       "eas": {
         "projectId": "69d8069c-4ab2-4b0b-8bd5-a0d300767160"
       }

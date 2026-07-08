@@ -10,6 +10,7 @@ import { Line } from '@/src/components/common/Line';
 import { SocialButton } from '@/src/components/ui/SocialButton';
 import { useUserStore } from '@/src/store/userStore';
 import { signInWithGoogle } from '@/src/service/googleAuthService';
+import healthApi from '@/src/service/healthApi';
 
 import Google from '../../assets/images/Google.png';
 import Apple from '../../assets/images/Apple Inc.png';
@@ -30,7 +31,7 @@ export default function RegisterScreen() {
   const { theme } = useTheme();
   const FONTS = createTextStyles(theme);
   const styles = createStyles(theme, FONTS);
-  const { setUser } = useUserStore();
+  const { setAuth, setUser } = useUserStore();
   const [form, setForm] = useState<FormData>({
     name: '',
     email: '',
@@ -47,7 +48,7 @@ export default function RegisterScreen() {
     }
   };
 
-  const handleRegister = () => {
+  const handleRegister = async () => {
     const newErrors: Errors = {};
 
     if (!form.name) {
@@ -79,18 +80,14 @@ export default function RegisterScreen() {
     }
 
     setErrors({});
-    setUser({
-      authProvider: 'email',
-      name: form.name,
-      email: form.email,
-      gender: null,
-      age: '',
-      weight: '',
-      height: '',
-      healthGoal: '',
-    });
 
-    router.push('./additional-info');
+    try {
+      const result = await healthApi.register(form.name, form.email, form.password);
+      setAuth(result.user, result.token);
+      router.push('./additional-info');
+    } catch (error: any) {
+      Alert.alert('Регистрация', error.message || 'Не удалось создать аккаунт');
+    }
   };
 
   const handleOpenPrivacyPolicy = () => {

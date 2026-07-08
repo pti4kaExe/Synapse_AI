@@ -1486,5 +1486,105 @@
     "id": "2cae93aa-7378-42a6-9670-3f33a916f6b9",
     "userId": "test_user_123",
     "dateRecommended": "2026-07-03T17:08:27.565763"
+  },
+  {
+    "title": "Жиросжигающее кардио",
+    "description": "Интервальные тренировки для сжигания калорий",
+    "duration": "30 мин",
+    "difficulty": "medium",
+    "category": "cardio",
+    "goal": "lose_weight",
+    "completed": false,
+    "exercises": [
+      {
+        "name": "Бег на месте",
+        "duration": "3 мин",
+        "description": "Высокий темп"
+      },
+      {
+        "name": "Бёрпи",
+        "sets": 3,
+        "reps": "15",
+        "description": "Взрывные движения"
+      },
+      {
+        "name": "Скакалка",
+        "duration": "2 мин",
+        "description": "Средний темп"
+      },
+      {
+        "name": "Выпады с прыжком",
+        "sets": 3,
+        "reps": "12",
+        "description": "Чередуйте ноги"
+      }
+    ],
+    "id": "3c4d827a-1292-458b-b921-c4247ec58583",
+    "userId": "test_user_123",
+    "dateRecommended": "2026-07-08T23:54:58.081723"
+  },
+  {
+    "title": "Силовая для похудения",
+    "description": "Круговая тренировка на все группы мышц",
+    "duration": "40 мин",
+    "difficulty": "hard",
+    "category": "strength",
+    "goal": "lose_weight",
+    "completed": false,
+    "exercises": [
+      {
+        "name": "Приседания",
+        "sets": 3,
+        "reps": "15",
+        "description": "Спина прямая"
+      },
+      {
+        "name": "Отжимания",
+        "sets": 3,
+        "reps": "10",
+        "description": "Локти под 45°"
+      },
+      {
+        "name": "Планка",
+        "sets": 3,
+        "duration": "45 сек",
+        "description": "На прямых руках"
+      }
+    ],
+    "id": "482e3e64-cdbe-4d91-b4ff-44a7095b478c",
+    "userId": "test_user_123",
+    "dateRecommended": "2026-07-08T23:54:58.097312"
+  },
+  {
+    "title": "Базовая силовая",
+    "description": "Базовые упражнения для роста мышц",
+    "duration": "50 мин",
+    "difficulty": "hard",
+    "category": "strength",
+    "goal": "gain_mass",
+    "completed": false,
+    "exercises": [
+      {
+        "name": "Жим лежа",
+        "sets": 4,
+        "reps": "8-10",
+        "description": "Средний хват"
+      },
+      {
+        "name": "Приседания",
+        "sets": 4,
+        "reps": "8-10",
+        "description": "Спина прямая"
+      },
+      {
+        "name": "Тяга штанги",
+        "sets": 4,
+        "reps": "8-10",
+        "description": "К поясу"
+      }
+    ],
+    "id": "b8b5c057-5f32-4ffa-bbfa-ce85778d9adf",
+    "userId": "test_user_123",
+    "dateRecommended": "2026-07-08T23:56:06.589555"
   }
 ]

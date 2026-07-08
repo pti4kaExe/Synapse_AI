@@ -10,6 +10,7 @@ import { Line } from '@/src/components/common/Line';
 import { SocialButton } from '@/src/components/ui/SocialButton';
 import { signInWithGoogle } from '@/src/service/googleAuthService';
 import { useUserStore } from '@/src/store/userStore';
+import healthApi from '@/src/service/healthApi';
 
 import Google from '../../assets/images/Google.png';
 import Apple from '../../assets/images/Apple Inc.png';
@@ -23,13 +24,13 @@ export default function LoginScreen() {
     const { theme } = useTheme();
     const FONTS = createTextStyles(theme);
     const styles = createStyles(theme, FONTS);
-    const { setUser } = useUserStore();
+    const { setAuth, setUser } = useUserStore();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [errors, setErrors] = useState<Errors>({});
     const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
-    const handleLogin = () => {
+    const handleLogin = async () => {
         const newErrors: Errors = {};
 
         if (!email) {
@@ -53,17 +54,14 @@ export default function LoginScreen() {
         }
 
         setErrors({});
-        setUser({
-            authProvider: 'email',
-            name: 'Пользователь',
-            email,
-            gender: null,
-            age: '',
-            weight: '',
-            height: '',
-            healthGoal: '',
-        });
-        router.replace('/(tabs)');
+
+        try {
+            const result = await healthApi.login(email, password);
+            setAuth(result.user, result.token);
+            router.replace('/(tabs)');
+        } catch (error: any) {
+            Alert.alert('Вход', error.message || 'Не удалось войти');
+        }
     };
 
     const handleGoogleLogin = async () => {

@@ -9,9 +9,19 @@ import re
 from app.utils.csv_parser import HealthDataParser
 from app.models.health_analyzer import analyze_health_data
 from app.models.workout import Workout, WorkoutStorage
-from app.api.schemas import AnalysisRequest, UserProfile, HealthDataPoint, RecommendationRequest, ChatRequest
+from app.api.schemas import (
+    AnalysisRequest,
+    UserProfile,
+    HealthDataPoint,
+    RecommendationRequest,
+    ChatRequest,
+    AuthRegisterRequest,
+    AuthLoginRequest,
+    UserUpdateRequest,
+)
 from app.models.recommender import get_recommendations
 from app.services.openai_client import HealthOpenAIClient, OpenAIClientError
+from app.services import database
 import json
 
 router = APIRouter()
@@ -19,6 +29,7 @@ router = APIRouter()
 # Конфигурация
 UPLOAD_DIR = "data/raw"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
+database.init_db()
 
 class FileInfo(BaseModel):
     originalName: str
@@ -30,6 +41,85 @@ class UploadResponse(BaseModel):
     success: bool
     message: str
     files: List[FileInfo]
+
+
+@router.post("/auth/register")
+async def register_user(request: AuthRegisterRequest):
+    try:
+        if len(request.password) < 6:
+            raise HTTPException(status_code=400, detail="Пароль должен быть минимум 6 символов")
+
+        user = database.create_user(
+            email=request.email,
+            password=request.password,
+            name=request.name,
+        )
+        token = database.create_session(user["id"])
+
+        return {
+            "success": True,
+            "user": user,
+            "token": token,
+            "message": "Аккаунт создан",
+        }
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/auth/login")
+async def login_user(request: AuthLoginRequest):
+    try:
+        user = database.authenticate_user(request.email, request.password)
+
+        if not user:
+            raise HTTPException(status_code=401, detail="Неверный email или пароль")
+
+        token = database.create_session(user["id"])
+
+        return {
+            "success": True,
+            "user": user,
+            "token": token,
+            "message": "Вход выполнен",
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.patch("/users/{user_id}/profile")
+async def update_user_profile(user_id: str, request: UserUpdateRequest):
+    try:
+        user = database.update_user_profile(
+            user_id=user_id,
+            profile=request.model_dump(exclude_unset=True),
+        )
+
+        if not user:
+            raise HTTPException(status_code=404, detail="Пользователь не найден")
+
+        return {
+            "success": True,
+            "user": user,
+            "message": "Профиль обновлен",
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/analyses/{user_id}")
+async def get_analysis_history(user_id: str):
+    try:
+        return database.get_user_analyses(user_id)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 # Корневой маршрут для проверки
 @router.get("/")
@@ -203,6 +293,14 @@ async def analyze(
             {"id": "3", "text": "✨ Поддерживать форму", "value": "maintain"}
         ]
         
+        if user_id and user_id != "temp-user-id":
+            try:
+                saved_result = database.save_analysis(user_id, result)
+                result["id"] = saved_result["id"]
+                result["savedAt"] = saved_result["savedAt"]
+            except Exception as save_error:
+                print(f"Could not save analysis for user {user_id}: {save_error}")
+
         print(f"✅ Анализ завершен, healthScore: {result.get('healthScore')}")
         
         return result

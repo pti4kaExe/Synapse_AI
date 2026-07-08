@@ -26,12 +26,14 @@ export interface AnalysisData {
 
 export interface UserStore {
     user: UserData | null;
+    token: string | null;
     isLoading: boolean;
 
     lastAnalysis: HealthAnalysis | null;
     analysisHistory: HealthAnalysis[];
 
     setUser: (user: UserData) => void;
+    setAuth: (user: UserData, token: string) => void;
     updateUser: (data: Partial<UserData>) => void;
     clearUser: () => void;
 
@@ -51,17 +53,19 @@ export const useUserStore = create<UserStore>()(
     persist(
         (set, get) => ({
             user: null,
+            token: null,
             isLoading: false,
             lastAnalysis: null,
             analysisHistory: [],
             setUser: (user) => set({ user }),
+            setAuth: (user, token) => set({ user, token }),
 
             updateUser: (data) =>
                 set((state) => ({
                     user: state.user ? { ...state.user, ...data } : null
                 })),
 
-            clearUser: () => set({ user: null, lastAnalysis: null, analysisHistory: [] }),
+            clearUser: () => set({ user: null, token: null, lastAnalysis: null, analysisHistory: [] }),
 
             setLastAnalysis: (analysis) =>
                 set((state) => ({

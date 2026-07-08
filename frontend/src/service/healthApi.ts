@@ -1,12 +1,6 @@
 // src/services/healthApi.ts (обновленная версия)
 import axios from 'axios';
-import { Platform } from 'react-native';
-
-const API_URL = Platform.select({
-    ios: 'http://127.0.0.1:8000/api',
-    android: 'http://127.0.0.1:8000/api',
-    default: 'http://127.0.0.1:8000/api',
-});
+import { API_URL } from '@/src/api/config';
 export interface UserProfile {
     name?: string;
     age: number;
@@ -72,6 +66,32 @@ export interface ChatHistoryMessage {
     content: string;
 }
 
+export interface AuthUser {
+    id: string;
+    name: string;
+    email: string;
+    gender: 'male' | 'female' | null;
+    age: string;
+    weight: string;
+    height: string;
+    healthGoal: string;
+    authProvider?: 'email' | 'google' | 'apple';
+    avatarUrl?: string;
+}
+
+export interface AuthResponse {
+    success: boolean;
+    user: AuthUser;
+    token: string;
+    message: string;
+}
+
+export interface ProfileResponse {
+    success: boolean;
+    user: AuthUser;
+    message: string;
+}
+
 export interface ChatResponse {
     success: boolean;
     message: string;
@@ -88,7 +108,7 @@ const api = axios.create({
 
 // Интерцептор для логирования запросов
 api.interceptors.request.use(request => {
-    console.log('📤 Request:', request.method?.toUpperCase(), request.url);
+    console.log('📤 Request:', request.method?.toUpperCase(), `${request.baseURL}${request.url}`);
     return request;
 });
 
@@ -323,6 +343,42 @@ class HealthApi {
         }
     }
 
+    async register(name: string, email: string, password: string): Promise<AuthResponse> {
+        try {
+            const response = await api.post<AuthResponse>('/auth/register', {
+                name,
+                email,
+                password,
+            });
+
+            return response.data;
+        } catch (error) {
+            return this.handleError(error, 'Не удалось создать аккаунт');
+        }
+    }
+
+    async login(email: string, password: string): Promise<AuthResponse> {
+        try {
+            const response = await api.post<AuthResponse>('/auth/login', {
+                email,
+                password,
+            });
+
+            return response.data;
+        } catch (error) {
+            return this.handleError(error, 'Не удалось войти');
+        }
+    }
+
+    async updateProfile(userId: string, profile: Partial<AuthUser>): Promise<ProfileResponse> {
+        try {
+            const response = await api.patch<ProfileResponse>(`/users/${userId}/profile`, profile);
+            return response.data;
+        } catch (error) {
+            return this.handleError(error, 'Не удалось сохранить профиль');
+        }
+    }
+
     private handleError(error: any, defaultMessage: string): never {
         if (axios.isAxiosError(error)) {
             if (error.code === 'ECONNABORTED') {
@@ -331,7 +387,7 @@ class HealthApi {
             if (!error.response) {
                 throw new Error(`🔌 Сервер не доступен по адресу ${API_URL}. Убедитесь, что сервер запущен.`);
             }
-            throw new Error(error.response.data?.message || defaultMessage);
+            throw new Error(error.response.data?.detail || error.response.data?.message || defaultMessage);
         }
         console.error('❌ API Error:', error);
         throw new Error(defaultMessage);

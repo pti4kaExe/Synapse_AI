@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
+import { Alert, View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTheme } from '@/src/themes/Context';
@@ -8,6 +8,7 @@ import Button from '@/src/components/common/Button';
 import CustomInput from '@/src/components/ui/CustomInput';
 import { GlassView } from '@/src/components/common/GlassView';
 import { useUserStore } from '@/src/store/userStore';
+import healthApi from '@/src/service/healthApi';
 
 interface HealthData {
     gender: 'male' | 'female' | null;
@@ -82,7 +83,7 @@ export default function AdditionalInfoScreen() {
         return newErrors;
     };
 
-    const handleCompleteRegistration = () => {
+    const handleCompleteRegistration = async () => {
         const newErrors = validateForm();
 
         if (Object.keys(newErrors).length > 0) {
@@ -90,8 +91,18 @@ export default function AdditionalInfoScreen() {
             return;
         }
 
-        updateUser(healthData);
-        router.replace('/(tabs)');
+        try {
+            if (user?.id) {
+                const result = await healthApi.updateProfile(String(user.id), healthData);
+                updateUser(result.user);
+            } else {
+                updateUser(healthData);
+            }
+
+            router.replace('/(tabs)');
+        } catch (error: any) {
+            Alert.alert('Профиль', error.message || 'Не удалось сохранить профиль');
+        }
     };
 
     return (

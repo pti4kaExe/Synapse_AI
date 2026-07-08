@@ -1,8 +1,8 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { Platform } from 'react-native';
+import { API_URL, SERVER_URL } from '@/src/api/config';
 
-export const SERVER_URL = 'http://127.0.0.1:8000';
-const API_URL = `${SERVER_URL}/api`;
+export { SERVER_URL };
 
 export interface PickedFile {
     uri: string;
