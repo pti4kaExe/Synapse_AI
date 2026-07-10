@@ -122,7 +122,7 @@ const HealthMessage: React.FC<HealthMessageProps> = ({
                         <Text style={[FONTS.cardDesc, styles.metricValue]}>
                             {Math.round(displayAnalysis.analysis.calories.value)}
                         </Text>
-                        <Text style={[FONTS.textSm, styles.metricLabel]}>ккал/день</Text>
+                        <Text style={[FONTS.textSm, styles.metricLabel]}>сожжено/день</Text>
                         {displayAnalysis.analysis.calories.status && (
                             <View style={[styles.statusDot, { backgroundColor: getStatusColor(displayAnalysis.analysis.calories.status) }]} />
                         )}

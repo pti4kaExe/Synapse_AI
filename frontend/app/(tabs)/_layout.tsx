@@ -29,7 +29,7 @@ export default function TabsLayout() {
                     elevation: 0,
                     shadowOpacity: 0,
                     borderTopWidth: 0,
-                    overflow: "hidden",
+                    overflow: 'hidden',
                 },
 
                 tabBarLabelStyle: {
@@ -60,9 +60,9 @@ export default function TabsLayout() {
                 name="index"
                 options={{
                     title: 'Здоровье',
-                    tabBarIcon: ({ focused, color, size }) => (
+                    tabBarIcon: ({ color }) => (
                         <MaterialIcons
-                            name={focused ? 'favorite' : 'favorite-border'}
+                            name="favorite-border"
                             size={24}
                             color={color}
                         />
@@ -73,8 +73,8 @@ export default function TabsLayout() {
             <Tabs.Screen
                 name="training"
                 options={{
-                    title: 'Тренировка',
-                    tabBarIcon: ({ focused, color, size }) => (
+                    title: 'Тренировки',
+                    tabBarIcon: ({ color }) => (
                         <MaterialIcons
                             name="fitness-center"
                             size={24}
@@ -88,9 +88,9 @@ export default function TabsLayout() {
                 name="synapseAi"
                 options={{
                     title: 'Synapse AI',
-                    tabBarIcon: ({ focused, color, size }) => (
+                    tabBarIcon: ({ color }) => (
                         <MaterialIcons
-                            name='insights'
+                            name="insights"
                             size={24}
                             color={color}
                         />
@@ -101,10 +101,10 @@ export default function TabsLayout() {
             <Tabs.Screen
                 name="devices"
                 options={{
-                    title: 'Устройства',
-                    tabBarIcon: ({ focused, color, size }) => (
+                    title: 'Питание',
+                    tabBarIcon: ({ color }) => (
                         <MaterialIcons
-                            name="watch"
+                            name="restaurant"
                             size={24}
                             color={color}
                         />
@@ -116,7 +116,7 @@ export default function TabsLayout() {
                 name="profile"
                 options={{
                     title: 'Профиль',
-                    tabBarIcon: ({ focused, color, size }) => (
+                    tabBarIcon: ({ color }) => (
                         <MaterialIcons
                             name="person"
                             size={24}
@@ -128,4 +128,3 @@ export default function TabsLayout() {
         </Tabs>
     );
 }
-

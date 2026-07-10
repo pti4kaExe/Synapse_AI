@@ -76,7 +76,7 @@ export default function HomeScreen() {
     },
     {
       image: Flame,
-      title: 'Калории',
+      title: 'Расход',
       desc: formatNumber(lastAnalysis?.analysis?.calories?.value),
       color: '#ffa500',
       unit: 'ккал',

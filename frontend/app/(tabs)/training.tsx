@@ -21,12 +21,6 @@ const difficultyLabel: Record<Difficulty, string> = {
   hard: 'Сложный',
 };
 
-const goalLabel: Record<string, string> = {
-  lose_weight: 'Похудение',
-  gain_mass: 'Набор массы',
-  maintain: 'Поддержание',
-};
-
 export default function TrainingScreen() {
   const { theme } = useTheme();
   const FONTS = createTextStyles(theme);
@@ -45,11 +39,8 @@ export default function TrainingScreen() {
     hard: workouts.filter(w => w.difficulty === 'hard').length,
   }), [workouts]);
 
-  const latestAiWorkouts = useMemo(() => getRecentWorkouts(3), [workouts]);
-  const completedCalories = useMemo(
-    () => getCompletedWorkouts().reduce((sum, item) => sum + (item.calories || 150), 0),
-    [workouts]
-  );
+  const latestAiWorkouts = getRecentWorkouts(3);
+  const completedCalories = getCompletedWorkouts().reduce((sum, item) => sum + (item.calories || 150), 0);
 
   const getDifficultyColor = (difficulty: Difficulty) => {
     if (difficulty === 'light') return theme.status.success;

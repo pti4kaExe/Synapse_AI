@@ -324,7 +324,7 @@ def analyze_metrics(df: pd.DataFrame, age: int) -> Dict:
             analysis['calories'] = {
                 "value": float(avg_cal),
                 "total": float(df['calories'].sum()),
-                "status": "normal" if 1800 <= avg_cal <= 3000 else "abnormal",
+                "status": "normal" if 100 <= avg_cal <= 700 else "abnormal",
                 "message": get_calories_message(avg_cal)
             }
     
@@ -386,14 +386,14 @@ def get_hr_message(hr: float, age: int) -> str:
 
 def get_calories_message(cal: float) -> str:
     """Сообщение о калориях"""
-    if 2000 <= cal <= 2500:
-        return f"🔥 Оптимальное потребление калорий: {cal:.0f} ккал."
-    elif 2500 < cal <= 3000:
-        return f"🔥 Повышенное потребление: {cal:.0f} ккал."
-    elif 1500 <= cal < 2000:
-        return f"🔥 Пониженное потребление: {cal:.0f} ккал."
+    if 200 <= cal <= 500:
+        return f"🔥 Хороший расход калорий: {cal:.0f} ккал."
+    elif 500 < cal <= 700:
+        return f"🔥 Повышенный расход калорий: {cal:.0f} ккал."
+    elif 100 <= cal < 200:
+        return f"🔥 Умеренный расход калорий: {cal:.0f} ккал."
     else:
-        return f"🔥 Требуется внимание к питанию: {cal:.0f} ккал."
+        return f"🔥 Обратите внимание на уровень активности: {cal:.0f} ккал."
 
 def get_sleep_message(sleep: float) -> str:
     """Сообщение о сне"""
@@ -453,7 +453,7 @@ def personalize_recommendations(
         if bmi > 25:
             recommendations['personalized'].append("⚖️ С учетом вашего веса, начните с низкоударных тренировок.")
         elif bmi < 18.5:
-            recommendations['personalized'].append("⚖️ Вам нужно набрать массу. Увеличьте калорийность питания.")
+            recommendations['personalized'].append("⚖️ Вам нужно набрать массу. Сделайте акцент на силовых тренировках и регулярном восстановлении.")
     
     # На основе цели
     if goal:

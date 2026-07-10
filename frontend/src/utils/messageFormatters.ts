@@ -52,7 +52,7 @@ export const formatAnalysisMessage = (result: AnalysisResult, userName: string):
         message += `- Найдено: ${availableMetrics.length ? availableMetrics.join(', ') : 'нет полезных метрик'}\n`;
         message += `- Покрытие: ${[
             formatMetricCount('шаги', metricDays.steps),
-            formatMetricCount('калории', metricDays.calories),
+            formatMetricCount('расход', metricDays.calories),
             formatMetricCount('пульс', metricDays.heart_rate),
             formatMetricCount('сон', metricDays.sleep),
             formatMetricCount('дистанция', metricDays.distance),
@@ -74,7 +74,7 @@ export const formatAnalysisMessage = (result: AnalysisResult, userName: string):
         message += `- Сон: ${analysis.sleep.message}\n`;
     }
     if (analysis?.calories) {
-        message += `- Калории: ${analysis.calories.message}\n`;
+        message += `- Расход: ${analysis.calories.message}\n`;
     }
     if (analysis?.distance) {
         message += `- Дистанция: ${analysis.distance.message}\n`;

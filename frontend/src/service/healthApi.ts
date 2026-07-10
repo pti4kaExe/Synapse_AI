@@ -98,6 +98,30 @@ export interface ChatResponse {
     timestamp: string;
 }
 
+export interface NutritionMeal {
+    time: string;
+    title: string;
+    description: string;
+    calories: number;
+    protein: number;
+    tag: string;
+}
+
+export interface NutritionPlanResponse {
+    success: boolean;
+    source: 'ai' | 'local';
+    calorieTarget: number;
+    macros: {
+        protein: number;
+        fat: number;
+        carbs: number;
+    };
+    waterTarget: number;
+    meals: NutritionMeal[];
+    advice: string;
+    disclaimer: string;
+}
+
 const api = axios.create({
     baseURL: API_URL,
     timeout: 30000, // 30 секунд
@@ -340,6 +364,30 @@ class HealthApi {
             return response.data;
         } catch (error) {
             return this.handleError(error, 'Не удалось получить ответ AI');
+        }
+    }
+
+    async generateNutritionPlan(
+        userProfile: UserProfile,
+        latestAnalysis: HealthAnalysis | null = null
+    ): Promise<NutritionPlanResponse> {
+        try {
+            const response = await api.post<NutritionPlanResponse>(
+                '/nutrition/generate',
+                {
+                    userProfile,
+                    latestAnalysis,
+                },
+                {
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                }
+            );
+
+            return response.data;
+        } catch (error) {
+            return this.handleError(error, 'Не удалось сгенерировать рацион');
         }
     }
 

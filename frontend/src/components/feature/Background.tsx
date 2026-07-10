@@ -10,8 +10,7 @@ import {
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useTheme } from "@/src/themes/Context";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface Props {
     children?: ReactNode;

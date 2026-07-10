@@ -24,7 +24,6 @@ const WelcomeHeader: React.FC<WelcomeHeaderProps> = ({ hasMessages, onAnalysisCo
     const [modalVisible, setModalVisible] = useState(false);
     const [subscriptionModalVisible, setSubscriptionModalVisible] = useState(false);
     const lastAutoOpenKey = useRef(0);
-    const [forceUpdate, setForceUpdate] = useState(0); // Для принудительного обновления
 
     const {
         canPerformAnalysis,
@@ -40,16 +39,15 @@ const WelcomeHeader: React.FC<WelcomeHeaderProps> = ({ hasMessages, onAnalysisCo
         useCallback(() => {
             console.log('WelcomeHeader focused, checking status...');
             checkSubscriptionStatus();
-            setForceUpdate(prev => prev + 1); // Принудительное обновление
-        }, [])
+        }, [checkSubscriptionStatus])
     );
 
     // Также обновляем при монтировании
     useEffect(() => {
         checkSubscriptionStatus();
-    }, []);
+    }, [checkSubscriptionStatus]);
 
-    const handleAnalysisPress = () => {
+    const handleAnalysisPress = useCallback(() => {
         console.log('Analysis pressed, checking permissions...');
         console.log('isSubscribed:', isSubscribed);
         console.log('analysesCount:', analysesCount);
@@ -71,7 +69,13 @@ const WelcomeHeader: React.FC<WelcomeHeaderProps> = ({ hasMessages, onAnalysisCo
             console.log('Opening analysis modal');
             setModalVisible(true);
         }
-    };
+    }, [
+        analysesCount,
+        canPerformAnalysis,
+        checkSubscriptionStatus,
+        isSubscribed,
+        lastAnalysisDate,
+    ]);
 
     useEffect(() => {
         if (autoOpenAnalysisKey > 0 && autoOpenAnalysisKey !== lastAutoOpenKey.current) {
@@ -82,7 +86,7 @@ const WelcomeHeader: React.FC<WelcomeHeaderProps> = ({ hasMessages, onAnalysisCo
 
             return () => clearTimeout(timer);
         }
-    }, [autoOpenAnalysisKey]);
+    }, [autoOpenAnalysisKey, handleAnalysisPress]);
 
     const handleSubscribe = () => {
         setSubscriptionModalVisible(false);

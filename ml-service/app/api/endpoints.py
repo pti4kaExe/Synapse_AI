@@ -18,6 +18,7 @@ from app.api.schemas import (
     AuthRegisterRequest,
     AuthLoginRequest,
     UserUpdateRequest,
+    NutritionRequest,
 )
 from app.models.recommender import get_recommendations
 from app.services.openai_client import HealthOpenAIClient, OpenAIClientError
@@ -41,6 +42,150 @@ class UploadResponse(BaseModel):
     success: bool
     message: str
     files: List[FileInfo]
+
+
+def _detect_goal_type(goal: str) -> str:
+    normalized = (goal or "").lower()
+    if any(word in normalized for word in ["похуд", "сниз", "lose", "weight loss"]):
+        return "lose"
+    if any(word in normalized for word in ["масс", "мыш", "gain", "bulk"]):
+        return "gain"
+    return "maintain"
+
+
+def _build_local_nutrition_plan(user_profile: UserProfile) -> Dict[str, Any]:
+    age = max(1, int(user_profile.age or 28))
+    height = max(50.0, float(user_profile.height or 170))
+    weight = max(30.0, float(user_profile.weight or 70))
+    is_female = str(user_profile.gender).lower() == "female"
+    goal_type = _detect_goal_type(user_profile.healthGoal)
+
+    bmr = (10 * weight) + (6.25 * height) - (5 * age) + (-161 if is_female else 5)
+    maintenance = bmr * 1.35
+    calorie_target = round(
+        max(1400, min(3200, maintenance - 350 if goal_type == "lose" else maintenance + 300 if goal_type == "gain" else maintenance))
+    )
+    protein = round(weight * (1.9 if goal_type == "gain" else 1.6))
+    fat = round((calorie_target * 0.28) / 9)
+    carbs = round((calorie_target - protein * 4 - fat * 9) / 4)
+    water_target = round(max(1.8, min(3.5, weight * 0.035)), 1)
+
+    if goal_type == "lose":
+        meals = [
+            ("08:30", "Завтрак", "Греческий йогурт, ягоды, овсянка и семена чиа", 0.24, 28, "Белок + клетчатка"),
+            ("13:00", "Обед", "Куриная грудка, киноа, овощной салат и оливковое масло", 0.34, 42, "Сытный обед"),
+            ("16:30", "Перекус", "Творог 5%, яблоко и горсть миндаля", 0.14, 22, "Без скачков сахара"),
+            ("19:30", "Ужин", "Лосось, брокколи, зеленый салат и лимонная заправка", 0.28, 36, "Легкий вечер"),
+        ]
+    elif goal_type == "gain":
+        meals = [
+            ("08:00", "Завтрак", "Омлет из 3 яиц, цельнозерновой тост, авокадо и фрукты", 0.27, 34, "Энергия на утро"),
+            ("12:30", "Обед", "Индейка, рис басмати, овощи и йогуртовый соус", 0.33, 46, "После тренировки"),
+            ("16:00", "Перекус", "Протеиновый смузи, банан, арахисовая паста и молоко", 0.18, 30, "Профицит"),
+            ("20:00", "Ужин", "Говядина, картофель, овощи гриль и зелень", 0.22, 40, "Восстановление"),
+        ]
+    else:
+        meals = [
+            ("08:30", "Завтрак", "Овсянка, яйцо, ягоды и натуральный йогурт", 0.25, 26, "Баланс"),
+            ("13:00", "Обед", "Курица, гречка, овощи и оливковое масло", 0.35, 40, "Главный прием"),
+            ("16:30", "Перекус", "Фрукты, творог или йогурт и орехи", 0.15, 20, "Ровная энергия"),
+            ("19:30", "Ужин", "Рыба, овощи, немного крупы и зелень", 0.25, 34, "Спокойный вечер"),
+        ]
+
+    return {
+        "calorieTarget": calorie_target,
+        "macros": {
+            "protein": protein,
+            "fat": fat,
+            "carbs": carbs,
+        },
+        "waterTarget": water_target,
+        "meals": [
+            {
+                "time": time,
+                "title": title,
+                "description": description,
+                "calories": round(calorie_target * share),
+                "protein": meal_protein,
+                "tag": tag,
+            }
+            for time, title, description, share, meal_protein, tag in meals
+        ],
+        "advice": "Держите белок в каждом приеме пищи и распределяйте воду равномерно в течение дня.",
+        "disclaimer": "Рацион носит информационный характер и не заменяет консультацию специалиста.",
+    }
+
+
+def _detect_goal_type(goal: str) -> str:
+    normalized = (goal or "").lower()
+    if any(word in normalized for word in ["похуд", "сниз", "lose", "weight loss"]):
+        return "lose"
+    if any(word in normalized for word in ["масс", "мыш", "gain", "bulk"]):
+        return "gain"
+    return "maintain"
+
+
+def _build_local_nutrition_plan(user_profile: UserProfile) -> Dict[str, Any]:
+    age = int(user_profile.age)
+    height = float(user_profile.height)
+    weight = float(user_profile.weight)
+    is_female = str(user_profile.gender).lower() == "female"
+    goal_type = _detect_goal_type(user_profile.healthGoal)
+
+    bmr = (10 * weight) + (6.25 * height) - (5 * age) + (-161 if is_female else 5)
+    maintenance = bmr * 1.35
+    calorie_target = round(
+        max(1300, min(3400, maintenance - 350 if goal_type == "lose" else maintenance + 300 if goal_type == "gain" else maintenance))
+    )
+    protein = round(weight * (1.9 if goal_type == "gain" else 1.6))
+    fat = round((calorie_target * 0.28) / 9)
+    carbs = round((calorie_target - protein * 4 - fat * 9) / 4)
+    water_target = round(max(1.8, min(3.5, weight * 0.035)), 1)
+
+    if goal_type == "lose":
+        meals = [
+            ("08:30", "Завтрак", "Греческий йогурт, ягоды, овсянка и семена чиа", 0.24, 28, "Белок + клетчатка"),
+            ("13:00", "Обед", "Куриная грудка, киноа, овощной салат и оливковое масло", 0.34, 42, "Сытный обед"),
+            ("16:30", "Перекус", "Творог 5%, яблоко и горсть миндаля", 0.14, 22, "Без скачков сахара"),
+            ("19:30", "Ужин", "Лосось, брокколи, зеленый салат и лимонная заправка", 0.28, 36, "Легкий вечер"),
+        ]
+    elif goal_type == "gain":
+        meals = [
+            ("08:00", "Завтрак", "Омлет из 3 яиц, цельнозерновой тост, авокадо и фрукты", 0.27, 34, "Энергия на утро"),
+            ("12:30", "Обед", "Индейка, рис басмати, овощи и йогуртовый соус", 0.33, 46, "После тренировки"),
+            ("16:00", "Перекус", "Протеиновый смузи, банан, арахисовая паста и молоко", 0.18, 30, "Профицит"),
+            ("20:00", "Ужин", "Говядина, картофель, овощи гриль и зелень", 0.22, 40, "Восстановление"),
+        ]
+    else:
+        meals = [
+            ("08:30", "Завтрак", "Овсянка, яйцо, ягоды и натуральный йогурт", 0.25, 26, "Баланс"),
+            ("13:00", "Обед", "Курица, гречка, овощи и оливковое масло", 0.35, 40, "Главный прием"),
+            ("16:30", "Перекус", "Фрукты, творог или йогурт и орехи", 0.15, 20, "Ровная энергия"),
+            ("19:30", "Ужин", "Рыба, овощи, немного крупы и зелень", 0.25, 34, "Спокойный вечер"),
+        ]
+
+    return {
+        "calorieTarget": calorie_target,
+        "macros": {
+            "protein": protein,
+            "fat": fat,
+            "carbs": carbs,
+        },
+        "waterTarget": water_target,
+        "meals": [
+            {
+                "time": time,
+                "title": title,
+                "description": description,
+                "calories": round(calorie_target * share),
+                "protein": meal_protein,
+                "tag": tag,
+            }
+            for time, title, description, share, meal_protein, tag in meals
+        ],
+        "advice": "Держите белок в каждом приеме пищи и распределяйте воду равномерно в течение дня.",
+        "disclaimer": "Рацион носит информационный характер и не заменяет консультацию специалиста.",
+    }
 
 
 @router.post("/auth/register")
@@ -264,7 +409,7 @@ async def analyze(
                 health_data.append(HealthDataPoint(
                     date=date,
                     steps=random.randint(3000, 12000),
-                    calories=random.uniform(1800, 2500),
+                    calories=random.uniform(100, 600),
                     heart_rate=random.randint(60, 80),
                     distance=random.uniform(2.5, 8.0),
                     sleep=random.uniform(6.5, 8.5)
@@ -404,6 +549,39 @@ async def chat_with_ai(request: ChatRequest):
     except Exception as e:
         print(f"Chat error: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/nutrition/generate")
+async def generate_nutrition(request: NutritionRequest):
+    local_plan = _build_local_nutrition_plan(request.userProfile)
+
+    try:
+        ai_plan = await HealthOpenAIClient().generate_nutrition_plan(
+            user_profile=request.userProfile.model_dump(),
+            latest_analysis=request.latestAnalysis,
+            local_plan=local_plan,
+        )
+
+        return {
+            "success": True,
+            "source": "ai",
+            **local_plan,
+            **ai_plan,
+        }
+    except OpenAIClientError as e:
+        print(f"AI nutrition error: {str(e)}")
+        return {
+            "success": True,
+            "source": "local",
+            **local_plan,
+        }
+    except Exception as e:
+        print(f"Nutrition error: {str(e)}")
+        return {
+            "success": True,
+            "source": "local",
+            **local_plan,
+        }
 
 @router.get("/health")
 async def health_check():

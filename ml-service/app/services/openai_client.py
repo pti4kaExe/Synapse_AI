@@ -219,6 +219,77 @@ class HealthOpenAIClient:
             raise OpenAIClientError("DeepSeek API returned an empty response")
         return content.strip()
 
+    async def generate_nutrition_plan(
+        self,
+        *,
+        user_profile: Dict[str, Any],
+        latest_analysis: Optional[Dict[str, Any]],
+        local_plan: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        schema = {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "calorieTarget": {"type": "integer", "minimum": 1200, "maximum": 4000},
+                "macros": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "properties": {
+                        "protein": {"type": "integer", "minimum": 40, "maximum": 260},
+                        "fat": {"type": "integer", "minimum": 25, "maximum": 160},
+                        "carbs": {"type": "integer", "minimum": 60, "maximum": 520},
+                    },
+                    "required": ["protein", "fat", "carbs"],
+                },
+                "waterTarget": {"type": "number", "minimum": 1.2, "maximum": 4.5},
+                "meals": {
+                    "type": "array",
+                    "minItems": 4,
+                    "maxItems": 4,
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "properties": {
+                            "time": {"type": "string"},
+                            "title": {"type": "string"},
+                            "description": {"type": "string"},
+                            "calories": {"type": "integer", "minimum": 100, "maximum": 1400},
+                            "protein": {"type": "integer", "minimum": 5, "maximum": 90},
+                            "tag": {"type": "string"},
+                        },
+                        "required": ["time", "title", "description", "calories", "protein", "tag"],
+                    },
+                },
+                "advice": {"type": "string"},
+                "disclaimer": {"type": "string"},
+            },
+            "required": ["calorieTarget", "macros", "waterTarget", "meals", "advice", "disclaimer"],
+        }
+
+        payload = {
+            "userProfile": user_profile,
+            "latestAnalysis": latest_analysis or {},
+            "localPlan": local_plan,
+        }
+
+        return await self._request_json(
+            name="daily_nutrition_plan",
+            schema=schema,
+            system=(
+                "You are Synapse AI, a careful Russian-speaking nutrition planning assistant. "
+                "Return only JSON that matches the schema. "
+                "Create a practical daily meal plan from ordinary foods. "
+                "Avoid medical treatment claims, extreme diets, and unsafe calorie restriction. "
+                "Keep all user-facing text in Russian."
+            ),
+            user=(
+                "Create a personalized daily nutrition plan. Use the local plan as a safe baseline, "
+                "then adapt it to the user's goal and latest health analysis if useful. "
+                "Use four meals: breakfast, lunch, snack, dinner.\n"
+                f"DATA:{_compact_json(payload)}"
+            ),
+        )
+
     async def _request_json(self, *, name: str, schema: Dict[str, Any], system: str, user: str) -> Dict[str, Any]:
         try:
             response = await self.client.chat.completions.create(

@@ -107,7 +107,7 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message, onOptionSelect }) =>
 
                 <View style={styles.metricList}>
                     {renderMetric('Шаги', `${metricDays.steps || 0} дн.`, result.analysis?.steps?.message)}
-                    {renderMetric('Калории', `${metricDays.calories || 0} дн.`, result.analysis?.calories?.message)}
+                    {renderMetric('Расход', `${metricDays.calories || 0} дн.`, result.analysis?.calories?.message)}
                     {renderMetric('Пульс', `${metricDays.heart_rate || 0} дн.`, result.analysis?.heart_rate?.message)}
                     {renderMetric('Сон', `${metricDays.sleep || 0} дн.`, result.analysis?.sleep?.message)}
                 </View>

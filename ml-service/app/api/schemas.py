@@ -29,6 +29,33 @@ class RecommendationRequest(BaseModel):
     userProfile: UserProfile
     healthHistory: List[Dict[str, Any]]
 
+class NutritionRequest(BaseModel):
+    userProfile: UserProfile
+    latestAnalysis: Optional[Dict[str, Any]] = None
+
+class NutritionMeal(BaseModel):
+    time: str
+    title: str
+    description: str
+    calories: int
+    protein: int
+    tag: str
+
+class NutritionMacro(BaseModel):
+    protein: int
+    fat: int
+    carbs: int
+
+class NutritionResponse(BaseModel):
+    success: bool
+    source: str
+    calorieTarget: int
+    macros: NutritionMacro
+    waterTarget: float
+    meals: List[NutritionMeal]
+    advice: str
+    disclaimer: str
+
 class ChatMessage(BaseModel):
     role: str
     content: str

@@ -108,7 +108,7 @@ export default function HealthDashboard() {
     const heartRateValue = lastAnalysis?.analysis?.heart_rate?.value || 0;
 
     const steps = toPercent(stepsValue, 10000);
-    const calories = toPercent(caloriesValue, 2500);
+    const calories = toPercent(caloriesValue, 500);
     const sleep = toPercent(sleepValue, 8);
 
     const days = [
@@ -127,7 +127,7 @@ export default function HealthDashboard() {
         >
             <View style={styles.row}>
                 <Circle percent={steps} label="Шаги" color={theme.primary2} />
-                <Circle percent={calories} label="Калории" color="#FFB020" />
+                <Circle percent={calories} label="Расход" color="#FFB020" />
                 <Circle percent={sleep} label="Сон" color="#8FB9FF" />
             </View>
 

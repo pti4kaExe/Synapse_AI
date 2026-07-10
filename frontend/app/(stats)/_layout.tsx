@@ -29,7 +29,7 @@ export default function StatsLayout() {
             <Stack.Screen name="heart-rate" options={{ title: 'Пульс' }} />
             <Stack.Screen name="sleep" options={{ title: 'Сон' }} />
             <Stack.Screen name="weight" options={{ title: 'Вес' }} />
-            <Stack.Screen name="calories" options={{ title: 'Калории' }} />
+            <Stack.Screen name="calories" options={{ title: 'Расход' }} />
             <Stack.Screen name="water" options={{ title: 'Вода' }} />
         </Stack>
     );

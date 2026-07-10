@@ -1,5 +1,5 @@
 // src/components/common/SuccessNotification.tsx
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/src/themes/Context';
@@ -22,11 +22,11 @@ const SuccessNotification: React.FC<SuccessNotificationProps> = ({
     const { theme } = useTheme();
     const FONTS = createTextStyles(theme);
     const styles = createStyles(theme, FONTS);
-    const translateY = new Animated.Value(-100);
+    const translateY = useRef(new Animated.Value(-100)).current;
 
     useEffect(() => {
         if (visible) {
-            Animated.sequence([
+            const animation = Animated.sequence([
                 Animated.spring(translateY, {
                     toValue: 0,
                     useNativeDriver: true,
@@ -40,9 +40,19 @@ const SuccessNotification: React.FC<SuccessNotificationProps> = ({
                     tension: 50,
                     friction: 8,
                 })
-            ]).start(() => onHide());
+            ]);
+
+            animation.start(({ finished }) => {
+                if (finished) {
+                    onHide();
+                }
+            });
+
+            return () => {
+                animation.stop();
+            };
         }
-    }, [visible]);
+    }, [duration, onHide, translateY, visible]);
 
     if (!visible) return null;
 

@@ -4,8 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View, Text, I18nManager } from 'react-native';
 import useFonts from '@/src/utils/useFonts';
 import { useEffect } from 'react';
-import { ThemeProvider } from '@/src/themes/Context';
-import { useTheme } from '@/src/themes/Context'; 
+import { ThemeProvider, useTheme } from '@/src/themes/Context';
 
 function LoadingScreen() {
   const { theme } = useTheme();

@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import Background from '@/src/components/feature/Background';
 import WelcomeHeader from '@/src/components/ai chat/WelcomeHeader';
@@ -25,7 +25,7 @@ export default function AIScreen() {
     useFocusEffect(
         useCallback(() => {
             checkSubscriptionStatus();
-        }, [])
+        }, [checkSubscriptionStatus])
     );
 
     const handleAnalysisComplete = (data: { profile: any; files: any[] }) => {

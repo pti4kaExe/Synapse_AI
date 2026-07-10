@@ -1586,5 +1586,141 @@
     "id": "b8b5c057-5f32-4ffa-bbfa-ce85778d9adf",
     "userId": "test_user_123",
     "dateRecommended": "2026-07-08T23:56:06.589555"
+  },
+  {
+    "title": "Жиросжигающее кардио",
+    "description": "Интервальные тренировки для сжигания калорий",
+    "duration": "30 мин",
+    "difficulty": "medium",
+    "category": "cardio",
+    "goal": "lose_weight",
+    "completed": false,
+    "exercises": [
+      {
+        "name": "Бег на месте",
+        "duration": "3 мин",
+        "description": "Высокий темп"
+      },
+      {
+        "name": "Бёрпи",
+        "sets": 3,
+        "reps": "15",
+        "description": "Взрывные движения"
+      },
+      {
+        "name": "Скакалка",
+        "duration": "2 мин",
+        "description": "Средний темп"
+      },
+      {
+        "name": "Выпады с прыжком",
+        "sets": 3,
+        "reps": "12",
+        "description": "Чередуйте ноги"
+      }
+    ],
+    "id": "6da3ba40-7904-4d63-b257-9de09a6d1fcb",
+    "userId": "test_user_123",
+    "dateRecommended": "2026-07-09T00:44:43.446691"
+  },
+  {
+    "title": "Силовая для похудения",
+    "description": "Круговая тренировка на все группы мышц",
+    "duration": "40 мин",
+    "difficulty": "hard",
+    "category": "strength",
+    "goal": "lose_weight",
+    "completed": false,
+    "exercises": [
+      {
+        "name": "Приседания",
+        "sets": 3,
+        "reps": "15",
+        "description": "Спина прямая"
+      },
+      {
+        "name": "Отжимания",
+        "sets": 3,
+        "reps": "10",
+        "description": "Локти под 45°"
+      },
+      {
+        "name": "Планка",
+        "sets": 3,
+        "duration": "45 сек",
+        "description": "На прямых руках"
+      }
+    ],
+    "id": "f32842c0-e6e8-4d0e-b17f-3f3909c10934",
+    "userId": "test_user_123",
+    "dateRecommended": "2026-07-09T00:44:43.457701"
+  },
+  {
+    "title": "Жиросжигающее кардио",
+    "description": "Интервальные тренировки для сжигания калорий",
+    "duration": "30 мин",
+    "difficulty": "medium",
+    "category": "cardio",
+    "goal": "lose_weight",
+    "completed": false,
+    "exercises": [
+      {
+        "name": "Бег на месте",
+        "duration": "3 мин",
+        "description": "Высокий темп"
+      },
+      {
+        "name": "Бёрпи",
+        "sets": 3,
+        "reps": "15",
+        "description": "Взрывные движения"
+      },
+      {
+        "name": "Скакалка",
+        "duration": "2 мин",
+        "description": "Средний темп"
+      },
+      {
+        "name": "Выпады с прыжком",
+        "sets": 3,
+        "reps": "12",
+        "description": "Чередуйте ноги"
+      }
+    ],
+    "id": "272e116e-64f5-4661-93fc-025c566aab0a",
+    "userId": "test_user_123",
+    "dateRecommended": "2026-07-10T16:34:39.750232"
+  },
+  {
+    "title": "Силовая для похудения",
+    "description": "Круговая тренировка на все группы мышц",
+    "duration": "40 мин",
+    "difficulty": "hard",
+    "category": "strength",
+    "goal": "lose_weight",
+    "completed": false,
+    "exercises": [
+      {
+        "name": "Приседания",
+        "sets": 3,
+        "reps": "15",
+        "description": "Спина прямая"
+      },
+      {
+        "name": "Отжимания",
+        "sets": 3,
+        "reps": "10",
+        "description": "Локти под 45°"
+      },
+      {
+        "name": "Планка",
+        "sets": 3,
+        "duration": "45 сек",
+        "description": "На прямых руках"
+      }
+    ],
+    "id": "ca877eec-358a-4017-a323-25857857b893",
+    "userId": "test_user_123",
+    "dateRecommended": "2026-07-10T16:34:39.767766"
   }
 ]

@@ -88,7 +88,7 @@ def generate_recommendation(bmi: float, analysis: Dict, health_score: int, df: p
     # По BMI
     bmi_category = get_bmi_category(bmi)
     if bmi_category == "underweight":
-        recommendations.append("⚖️ Рекомендуется набрать массу. Увеличьте калорийность питания.")
+        recommendations.append("⚖️ Рекомендуется набрать массу. Сделайте акцент на силовых тренировках и регулярном восстановлении.")
     elif bmi_category == "overweight":
         recommendations.append("⚖️ Рекомендуется снизить вес. Добавьте кардио-тренировки.")
     elif bmi_category == "obese":
@@ -121,10 +121,10 @@ def generate_recommendation(bmi: float, analysis: Dict, health_score: int, df: p
     # По калориям
     if 'calories' in analysis:
         avg_cal = analysis['calories']['value']
-        if avg_cal < 1500:
-            recommendations.append(f"🍽️ Мало калорий ({avg_cal:.0f} ккал). Убедитесь, что достаточно едите.")
-        elif avg_cal > 3500:
-            recommendations.append(f"🍽️ Много калорий ({avg_cal:.0f} ккал). Следите за питанием.")
+        if avg_cal < 100:
+            recommendations.append(f"🔥 Низкий расход калорий ({avg_cal:.0f} ккал). Добавьте легкую активность: прогулку, разминку или короткую тренировку.")
+        elif avg_cal > 700:
+            recommendations.append(f"🔥 Высокий расход калорий ({avg_cal:.0f} ккал). Запланируйте восстановление и следите за самочувствием.")
     
     if not recommendations:
         if health_score >= 80:
@@ -138,7 +138,7 @@ def build_data_quality(df: pd.DataFrame) -> Dict:
     """Summarize which metrics were actually present in uploaded CSV files."""
     metric_labels = {
         "steps": "Шаги",
-        "calories": "Калории",
+        "calories": "Расход",
         "heart_rate": "Пульс",
         "sleep": "Сон",
         "distance": "Дистанция",

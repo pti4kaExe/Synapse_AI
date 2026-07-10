@@ -70,12 +70,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onBack, onNewAnalysis, in
             if (isSubscribed) {
                 setShowSubscriptionModal(false);
             }
-        }, [isSubscribed])
+        }, [checkSubscriptionStatus, isSubscribed])
     );
-
-    useEffect(() => {
-        startChat();
-    }, []);
 
     useEffect(() => {
         if (messages.length > 0) {
@@ -144,7 +140,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onBack, onNewAnalysis, in
         setMessages(prev => [...prev, message]);
     }, []);
 
-    const startChat = async () => {
+    const startChat = useCallback(async () => {
         addUserMessage("Хочу проанализировать свои данные");
 
         setTimeout(async () => {
@@ -180,7 +176,21 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onBack, onNewAnalysis, in
                 Alert.alert('Ошибка', error.message || 'Не удалось получить анализ');
             }
         }, 500);
-    };
+    }, [
+        addAnalysisMessage,
+        addOptionsMessage,
+        addUserMessage,
+        incrementAnalysis,
+        initialData.files,
+        initialData.profile,
+        isSubscribed,
+        setLastAnalysis,
+        user?.id,
+    ]);
+
+    useEffect(() => {
+        startChat();
+    }, [startChat]);
 
     const handleGoalSelect = async (option: GoalOption) => {
         addUserMessage(option.text);
