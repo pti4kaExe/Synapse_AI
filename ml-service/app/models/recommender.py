@@ -3,6 +3,8 @@ from app.api.schemas import RecommendationRequest
 from app.utils.data_processor import personalize_recommendations, generate_weekly_plan
 from app.models.workout import WorkoutStorage 
 from app.services.openai_client import HealthOpenAIClient, OpenAIClientError
+from datetime import datetime
+import uuid
 
 
 workout_storage = WorkoutStorage()
@@ -79,7 +81,20 @@ def generate_workout_plan(goal: str, user_profile) -> List[Dict]:
             }
         ]
     
-    return workouts
+    calorie_defaults = {"light": 140, "medium": 240, "hard": 360}
+    now = datetime.utcnow().isoformat()
+    return [
+        {
+            **workout,
+            "id": f"ai-{uuid.uuid4().hex}",
+            "userId": "ai-user",
+            "dateRecommended": now,
+            "calories": workout.get("calories", calorie_defaults.get(workout.get("difficulty"), 200)),
+            "source": "ai",
+            "plannedForToday": True,
+        }
+        for workout in workouts
+    ]
 
 async def get_recommendations(request: RecommendationRequest):
     """Получение рекомендаций по цели"""
@@ -151,21 +166,28 @@ async def get_recommendations(request: RecommendationRequest):
         # Генерация недельного плана
         weekly_plan = generate_weekly_plan(normalized_goal, user_profile)
         profile_payload = user_profile.model_dump() if hasattr(user_profile, "model_dump") else dict(user_profile)
-        ai_result = await HealthOpenAIClient().generate_recommendations(
-            goal=normalized_goal,
-            user_profile=profile_payload,
-            health_history=health_history,
-            local_recommendations=all_recommendations,
-            local_weekly_plan=weekly_plan,
-        )
+        try:
+            ai_result = await HealthOpenAIClient().generate_recommendations(
+                goal=normalized_goal,
+                user_profile=profile_payload,
+                health_history=health_history,
+                local_recommendations=all_recommendations,
+                local_weekly_plan=weekly_plan,
+            )
+        except (OpenAIClientError, KeyError, TypeError) as error:
+            print(f"AI recommendations fallback for {normalized_goal}: {error}")
+            ai_result = {
+                "recommendations": all_recommendations,
+                "weeklyPlan": weekly_plan,
+                "message": f"План для цели «{normalized_goal}» составлен на основе профиля.",
+            }
         
         # Генерация плана тренировок
         workout_plan = generate_workout_plan(normalized_goal, user_profile)
         
-        # Сохраняем тренировки
-        user_id = request.userId if hasattr(request, 'userId') else 'test_user_123'
-        saved_workouts = workout_storage.add_multiple_workouts(user_id, workout_plan)
-        print(f"💪 Сохранено {len(saved_workouts)} тренировок для пользователя {user_id}")
+        # Постоянное хранение выполняет мобильное приложение. Файловая система
+        # serverless-функции Vercel доступна только для чтения.
+        saved_workouts = workout_plan
         
         # Добавляем опции для продолжения диалога
         options = [
@@ -187,22 +209,24 @@ async def get_recommendations(request: RecommendationRequest):
             "options": options
         }
         
-    except OpenAIClientError:
-        raise
     except Exception as e:
         print(f"❌ Ошибка в recommender: {str(e)}")
         import traceback
         traceback.print_exc()
         
+        fallback_goal = request.goal.lower().strip().replace(" ", "_")
+        if fallback_goal not in {"lose_weight", "gain_mass", "maintain"}:
+            fallback_goal = "maintain"
+        fallback_plan = generate_workout_plan(fallback_goal, request.userProfile)
         return {
             "success": True,
-            "goal": "maintain",
+            "goal": fallback_goal,
             "recommendations": [
                 "Поддерживайте баланс калорий",
                 "Тренировки всего тела 2-3 раза в неделю",
                 "Разнообразное питание"
             ],
-            "workoutPlan": [],
+            "workoutPlan": fallback_plan,
             "weeklyPlan": {},
             "personalized": False,
             "message": "Базовые рекомендации для здорового образа жизни",

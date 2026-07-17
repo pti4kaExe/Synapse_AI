@@ -26,6 +26,11 @@ const getExpoHost = () => {
 
 const getServerUrl = () => {
     const extra = Constants.expoConfig?.extra as { apiUrl?: string } | undefined;
+    const publicApiUrl = process.env.EXPO_PUBLIC_API_URL;
+
+    if (publicApiUrl) {
+        return normalizeServerUrl(publicApiUrl);
+    }
 
     if (extra?.apiUrl) {
         return normalizeServerUrl(extra.apiUrl);

@@ -1,5 +1,5 @@
 // src/services/chatService.ts
-import healthApi, { UserProfile, HealthAnalysis, RecommendationResponse, ChatHistoryMessage, ChatResponse } from './healthApi';
+import healthApi, { UserProfile, HealthAnalysis, RecommendationResponse, ChatHistoryMessage, ChatResponse, WorkoutLinkSuggestion } from './healthApi';
 
 class ChatService {
     /**
@@ -51,6 +51,10 @@ class ChatService {
 
     async testConnection(): Promise<boolean> {
         return healthApi.testConnection();
+    }
+
+    async analyzeWorkoutLink(url: string, profile: UserProfile, note?: string): Promise<WorkoutLinkSuggestion> {
+        return healthApi.analyzeWorkoutLink(url, profile, note);
     }
 
     /**

@@ -1,10 +1,4 @@
 import { Href } from "expo-router";
-import RUNNING_ICON from "../../assets/images/Running.png"
-import WALK_ICON from "../../assets/images/Walking.png"
-import RIDE_ICON from "../../assets/images/Cycling.png"
-import JUMPING_ICON from "../../assets/images/Jumping.png"
-import TREADMILL_ICON from "../../assets/images/Treadmill.png"
-
 import TRENING_ICON from "../../assets/images/Volleyball.png"
 
 
@@ -66,44 +60,6 @@ export const CATEGORY_LABELS = {
     yoga: 'Йога',
     custom: 'Другое',
 } as const;
-
-export const sportIcons = [
-    {
-        id: "running",
-        title: "Бег",
-        icon: RUNNING_ICON,
-        screen: "/(sports)/running" as Href,
-        color: "#FF6B6B",
-    },
-    {
-        id: "walk",
-        title: "Ходьба",
-        icon: WALK_ICON,
-        screen: "/(sports)/walk" as Href,
-        color: "#4ECDC4",
-    },
-    {
-        id: "ride",
-        title: "Велосипед",
-        icon: RIDE_ICON,
-        screen: "/(sports)/cycling" as Href,
-        color: "#45B7D1",
-    },
-    {
-        id: "jumping",
-        title: "Скакалка",
-        icon: JUMPING_ICON,
-        screen: "/(sports)/jumping" as Href,
-        color: "#96CEB4",
-    },
-    {
-        id: "treadmill",
-        title: "Дорожка",
-        icon: TREADMILL_ICON,
-        screen: "/(sports)/treadmill" as Href,
-        color: "#FFB347",
-    },
-];
 
 export const popularTrainings = [
     {

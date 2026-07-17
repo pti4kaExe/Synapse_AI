@@ -29,6 +29,7 @@ export default function LoginScreen() {
     const [password, setPassword] = useState('');
     const [errors, setErrors] = useState<Errors>({});
     const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+    const [isLoginLoading, setIsLoginLoading] = useState(false);
 
     const handleLogin = async () => {
         const newErrors: Errors = {};
@@ -55,12 +56,17 @@ export default function LoginScreen() {
 
         setErrors({});
 
+        if (isLoginLoading) return;
+        setIsLoginLoading(true);
+
         try {
             const result = await healthApi.login(email, password);
             setAuth(result.user, result.token);
             router.replace('/(tabs)');
         } catch (error: any) {
             Alert.alert('Вход', error.message || 'Не удалось войти');
+        } finally {
+            setIsLoginLoading(false);
         }
     };
 
@@ -98,17 +104,7 @@ export default function LoginScreen() {
     };
 
     const handleAppleLogin = () => {
-        setUser({
-            authProvider: 'apple',
-            name: 'Apple User',
-            email: 'user@icloud.com',
-            gender: null,
-            age: '',
-            weight: '',
-            height: '',
-            healthGoal: '',
-        });
-        router.replace('/(tabs)');
+        Alert.alert('Apple Sign-In', 'Подключим после Google Sign-In.');
     };
 
     return (
@@ -160,8 +156,9 @@ export default function LoginScreen() {
 
             <Button
                 onPress={handleLogin}
-                title="Войти"
+                title={isLoginLoading ? 'Входим…' : 'Войти'}
                 variant="welcome"
+                disabled={isLoginLoading}
             />
 
             <Line text="Или продолжить с" />
@@ -178,7 +175,7 @@ export default function LoginScreen() {
                     text="Apple"
                     icon={Apple}
                     onPress={handleAppleLogin}
-                    disabled={isGoogleLoading}
+                    disabled={isGoogleLoading || isLoginLoading}
                 />
             </View>
 

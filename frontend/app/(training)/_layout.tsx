@@ -14,6 +14,7 @@ export default function TrainingLayout() {
             <Stack.Screen name="medium" />
             <Stack.Screen name="light" />
             <Stack.Screen name="all" />
+            <Stack.Screen name="my" />
         </Stack>
     );
 }

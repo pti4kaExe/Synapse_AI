@@ -27,6 +27,9 @@ export interface Workout {
   completed: boolean;
   calories?: number;
   icon?: string;
+  source?: 'ai' | 'custom';
+  externalUrl?: string;
+  plannedForToday?: boolean;
 }
 
 export interface WorkoutFilters {
@@ -48,6 +51,9 @@ export interface WorkoutStore {
   addWorkout: (workout: Workout) => void;
   updateWorkout: (workoutId: string, updates: Partial<Workout>) => void;
   markAsCompleted: (workoutId: string) => void;
+  toggleCompleted: (workoutId: string) => void;
+  togglePlannedForToday: (workoutId: string) => void;
+  removeWorkout: (workoutId: string) => void;
   clearWorkouts: () => void;
   removeDuplicates: () => void; // Новый метод
 
@@ -82,28 +88,26 @@ export const useWorkoutStore = create<WorkoutStore>()(
 
       addWorkouts: (newWorkouts) =>
         set((state) => {
-          // Создаем Map существующих тренировок по уникальному ключу
-          const existingWorkoutsMap = new Map();
-          state.workouts.forEach(workout => {
-            const key = getWorkoutKey(workout);
-            // Сохраняем только самую последнюю версию каждой тренировки
-            if (!existingWorkoutsMap.has(key) ||
-              new Date(workout.dateRecommended) > new Date(existingWorkoutsMap.get(key).dateRecommended)) {
-              existingWorkoutsMap.set(key, workout);
-            }
+          const existingWorkoutsMap = new Map<string, Workout>();
+          state.workouts
+            .filter(workout => workout?.title && workout?.difficulty && workout?.category)
+            .forEach(workout => existingWorkoutsMap.set(getWorkoutKey(workout), workout));
+
+          newWorkouts.forEach((rawWorkout, index) => {
+            const workout: Workout = {
+              ...rawWorkout,
+              id: rawWorkout.id || `ai-${Date.now()}-${index}`,
+              userId: rawWorkout.userId || 'ai-user',
+              dateRecommended: rawWorkout.dateRecommended || new Date().toISOString(),
+              completed: Boolean(rawWorkout.completed),
+              source: rawWorkout.source || 'ai',
+              plannedForToday: rawWorkout.plannedForToday ?? true,
+              exercises: Array.isArray(rawWorkout.exercises) ? rawWorkout.exercises : [],
+            };
+            // Новый AI-план заменяет старую версию той же тренировки.
+            existingWorkoutsMap.set(getWorkoutKey(workout), workout);
           });
 
-          // Добавляем новые тренировки, избегая дубликатов
-          newWorkouts.forEach(workout => {
-            const key = getWorkoutKey(workout);
-            if (!existingWorkoutsMap.has(key)) {
-              existingWorkoutsMap.set(key, workout);
-            } else {
-              console.log('⚠️ Тренировка уже существует:', workout.title);
-            }
-          });
-
-          // Преобразуем Map обратно в массив и сортируем по дате
           const uniqueWorkouts = Array.from(existingWorkoutsMap.values())
             .sort((a, b) =>
               new Date(b.dateRecommended).getTime() - new Date(a.dateRecommended).getTime()
@@ -145,6 +149,23 @@ export const useWorkoutStore = create<WorkoutStore>()(
               : w
           )
         })),
+
+      toggleCompleted: (workoutId) =>
+        set((state) => ({
+          workouts: state.workouts.map(w => w.id === workoutId
+            ? { ...w, completed: !w.completed, dateCompleted: !w.completed ? new Date().toISOString() : undefined }
+            : w)
+        })),
+
+      togglePlannedForToday: (workoutId) =>
+        set((state) => ({
+          workouts: state.workouts.map(w => w.id === workoutId
+            ? { ...w, plannedForToday: !w.plannedForToday }
+            : w)
+        })),
+
+      removeWorkout: (workoutId) =>
+        set((state) => ({ workouts: state.workouts.filter(w => w.id !== workoutId) })),
 
       clearWorkouts: () => set({ workouts: [] }),
 

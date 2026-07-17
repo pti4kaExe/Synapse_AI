@@ -14,6 +14,9 @@ export interface Workout {
     completed: boolean;
     calories?: number;
     icon?: string;
+    source?: 'ai' | 'custom';
+    externalUrl?: string;
+    plannedForToday?: boolean;
 }
 
 export interface Exercise {

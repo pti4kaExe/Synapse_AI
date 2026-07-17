@@ -71,6 +71,11 @@ class ChatResponse(BaseModel):
     message: str
     timestamp: str
 
+class WorkoutLinkRequest(BaseModel):
+    url: str
+    userProfile: UserProfile
+    note: Optional[str] = None
+
 class AuthRegisterRequest(BaseModel):
     name: str
     email: str

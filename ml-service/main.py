@@ -2,13 +2,24 @@ from fastapi import FastAPI, File, UploadFile, HTTPException, BackgroundTasks
 from typing import List, Dict, Any
 from datetime import datetime
 from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
 from app.api import endpoints
 import os
 
 app = FastAPI(title="Health AI ML Service")
 
-os.makedirs("data/raw", exist_ok=True)
-app.mount("/uploads", StaticFiles(directory="data/raw"), name="uploads")
+allowed_origins = [origin.strip() for origin in os.getenv("ALLOWED_ORIGINS", "*").split(",") if origin.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_credentials=allowed_origins != ["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+upload_dir = os.path.join(os.getenv("TMPDIR", "data"), "raw") if os.getenv("VERCEL") else "data/raw"
+os.makedirs(upload_dir, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=upload_dir), name="uploads")
 
 # Подключаем роутеры
 app.include_router(endpoints.router, prefix="/api")

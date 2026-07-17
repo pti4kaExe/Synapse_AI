@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import Background from '@/src/components/feature/Background';
@@ -8,6 +8,7 @@ import { useTheme } from '@/src/themes/Context';
 import { createTextStyles } from '@/src/constants/TextStyles';
 import { useUserStore } from '@/src/store/userStore';
 import healthApi, { NutritionMeal, NutritionPlanResponse } from '@/src/service/healthApi';
+import { FoodEntry, MealType, useNutritionStore } from '@/src/store/nutritionStore';
 
 type GoalType = 'lose' | 'gain' | 'maintain';
 
@@ -34,6 +35,24 @@ type ProfileNumbers = {
   height: number;
   weight: number;
   gender: 'male' | 'female';
+};
+
+type FoodDraft = {
+  title: string;
+  mealType: MealType;
+  calories: string;
+  protein: string;
+  fat: string;
+  carbs: string;
+  portion: string;
+};
+
+const emptyFoodDraft: FoodDraft = {
+  title: '', mealType: 'breakfast', calories: '', protein: '', fat: '', carbs: '', portion: '',
+};
+
+const mealLabels: Record<MealType, string> = {
+  breakfast: 'Завтрак', lunch: 'Обед', dinner: 'Ужин', snack: 'Перекус',
 };
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
@@ -98,6 +117,21 @@ export default function NutritionScreen() {
   const [waterGlasses, setWaterGlasses] = useState(0);
   const [generatedPlan, setGeneratedPlan] = useState<NutritionPlanResponse | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
+  const { entries, addEntry, updateEntry, removeEntry } = useNutritionStore();
+  const [foodModalVisible, setFoodModalVisible] = useState(false);
+  const [editingFoodId, setEditingFoodId] = useState<string | null>(null);
+  const [foodDraft, setFoodDraft] = useState<FoodDraft>(emptyFoodDraft);
+
+  const todayEntries = useMemo(() => entries.filter(
+    (entry) => new Date(entry.eatenAt).toDateString() === new Date().toDateString(),
+  ), [entries]);
+
+  const consumed = useMemo(() => todayEntries.reduce((total, entry) => ({
+    calories: total.calories + entry.calories,
+    protein: total.protein + entry.protein,
+    fat: total.fat + entry.fat,
+    carbs: total.carbs + entry.carbs,
+  }), { calories: 0, protein: 0, fat: 0, carbs: 0 }), [todayEntries]);
 
   const profile = useMemo<ProfileNumbers | null>(() => {
     const age = toPositiveNumber(user?.age);
@@ -214,6 +248,112 @@ export default function NutritionScreen() {
     }
   };
 
+  const openFoodModal = (entry?: FoodEntry) => {
+    if (entry) {
+      setEditingFoodId(entry.id);
+      setFoodDraft({
+        title: entry.title,
+        mealType: entry.mealType,
+        calories: String(entry.calories),
+        protein: String(entry.protein),
+        fat: String(entry.fat),
+        carbs: String(entry.carbs),
+        portion: entry.portion,
+      });
+    } else {
+      setEditingFoodId(null);
+      setFoodDraft(emptyFoodDraft);
+    }
+    setFoodModalVisible(true);
+  };
+
+  const saveFood = () => {
+    const calories = Number(foodDraft.calories.replace(',', '.'));
+    if (!foodDraft.title.trim() || !Number.isFinite(calories) || calories <= 0) {
+      Alert.alert('Питание', 'Введите название и калорийность больше нуля.');
+      return;
+    }
+
+    const values = {
+      title: foodDraft.title.trim(),
+      mealType: foodDraft.mealType,
+      calories: Math.round(calories),
+      protein: Math.max(0, Number(foodDraft.protein.replace(',', '.')) || 0),
+      fat: Math.max(0, Number(foodDraft.fat.replace(',', '.')) || 0),
+      carbs: Math.max(0, Number(foodDraft.carbs.replace(',', '.')) || 0),
+      portion: foodDraft.portion.trim() || '1 порция',
+    };
+
+    if (editingFoodId) {
+      updateEntry(editingFoodId, values);
+    } else {
+      addEntry({
+        id: `food-${Date.now()}`,
+        ...values,
+        eatenAt: new Date().toISOString(),
+      });
+    }
+    setFoodModalVisible(false);
+  };
+
+  const deleteFood = (entry: FoodEntry) => {
+    Alert.alert('Удалить запись?', entry.title, [
+      { text: 'Отмена', style: 'cancel' },
+      { text: 'Удалить', style: 'destructive', onPress: () => removeEntry(entry.id) },
+    ]);
+  };
+
+  const nutritionGap = activeNutrition ? {
+    calories: Math.max(0, activeNutrition.calorieTarget - consumed.calories),
+    protein: Math.max(0, (activeNutrition.macros.find(item => item.label === 'Белки')?.value || 0) - consumed.protein),
+    fat: Math.max(0, (activeNutrition.macros.find(item => item.label === 'Жиры')?.value || 0) - consumed.fat),
+    carbs: Math.max(0, (activeNutrition.macros.find(item => item.label === 'Углеводы')?.value || 0) - consumed.carbs),
+  } : null;
+
+  const nextFoodAdvice = !nutritionGap ? ''
+    : nutritionGap.calories === 0 ? 'Дневная цель по калориям уже достигнута. Выбирайте лёгкую еду по чувству голода.'
+      : nutritionGap.protein >= 25 ? 'Следующий приём: добавьте белок — курицу, рыбу, яйца, творог или бобовые.'
+        : nutritionGap.carbs >= 60 ? 'Следующий приём: добавьте сложные углеводы — гречку, рис, овсянку или цельнозерновой хлеб.'
+          : nutritionGap.fat >= 20 ? 'Следующий приём: добавьте полезные жиры — орехи, авокадо или оливковое масло.'
+            : 'Следующий приём лучше сделать сбалансированным: белок, овощи и небольшая порция крупы.';
+
+  const renderFoodDiary = () => (
+    <GlassView variant="profile" style={styles.diaryCard}>
+      <View style={styles.sectionHeader}>
+        <View style={styles.foodDiaryHeading}>
+          <Text style={styles.sectionTitle}>Приёмы пищи сегодня</Text>
+          <Text style={styles.diarySubtitle}>{consumed.calories} ккал · Б {consumed.protein} · Ж {consumed.fat} · У {consumed.carbs}</Text>
+        </View>
+        <Pressable style={styles.addCircle} onPress={() => openFoodModal()}>
+          <MaterialIcons name="add" size={24} color={theme.white} />
+        </Pressable>
+      </View>
+      {todayEntries.length === 0 ? (
+        <Text style={styles.diaryEmpty}>Добавьте первый приём пищи — дневной итог обновится автоматически.</Text>
+      ) : todayEntries.map((entry) => (
+        <Pressable key={entry.id} style={styles.foodRow} onPress={() => openFoodModal(entry)} onLongPress={() => deleteFood(entry)}>
+          <View style={styles.foodIcon}><MaterialIcons name="restaurant-menu" size={18} color={theme.primary2} /></View>
+          <View style={styles.foodBody}>
+            <Text style={styles.foodTitle}>{entry.title}</Text>
+            <Text style={styles.foodMeta}>{mealLabels[entry.mealType]} · {entry.portion} · Б {entry.protein} / Ж {entry.fat} / У {entry.carbs}</Text>
+          </View>
+          <Text style={styles.foodCalories}>{entry.calories} ккал</Text>
+          <Pressable hitSlop={10} onPress={() => deleteFood(entry)}><MaterialIcons name="delete-outline" size={20} color={theme.status.error} /></Pressable>
+        </Pressable>
+      ))}
+      {nutritionGap && (
+        <View style={styles.foodAdvice}>
+          <MaterialIcons name="tips-and-updates" size={20} color={theme.status.warning} />
+          <View style={styles.foodAdviceBody}>
+            <Text style={styles.foodAdviceTitle}>Осталось на сегодня</Text>
+            <Text style={styles.foodAdviceGap}>{nutritionGap.calories} ккал · Б {nutritionGap.protein} · Ж {nutritionGap.fat} · У {nutritionGap.carbs}</Text>
+            <Text style={styles.foodAdviceText}>{nextFoodAdvice}</Text>
+          </View>
+        </View>
+      )}
+    </GlassView>
+  );
+
   return (
     <Background withTabs={true}>
       <View style={styles.header}>
@@ -227,18 +367,15 @@ export default function NutritionScreen() {
       </View>
 
       {!activeNutrition ? (
-        <GlassView variant="profile" style={styles.emptyState}>
-          <View style={styles.emptyIcon}>
-            <MaterialIcons name="person-search" size={28} color={theme.primary2} />
-          </View>
-          <Text style={styles.emptyTitle}>Нужны данные профиля</Text>
-          <Text style={styles.emptyText}>
-            Чтобы рассчитать калории и рацион, заполните {missingFields.join(', ')}. Пока этих данных нет, Synapse AI не будет показывать случайные ккал.
-          </Text>
-          <Pressable style={styles.secondaryButton} onPress={() => router.push('/(auth)/additional-info')}>
-            <Text style={styles.secondaryButtonText}>Заполнить профиль</Text>
-          </Pressable>
-        </GlassView>
+        <>
+          <GlassView variant="profile" style={styles.emptyState}>
+            <View style={styles.emptyIcon}><MaterialIcons name="person-search" size={28} color={theme.primary2} /></View>
+            <Text style={styles.emptyTitle}>Нужны данные профиля</Text>
+            <Text style={styles.emptyText}>Чтобы рассчитать цель КБЖУ, заполните {missingFields.join(', ')}.</Text>
+            <Pressable style={styles.secondaryButton} onPress={() => router.push('/(auth)/additional-info')}><Text style={styles.secondaryButtonText}>Заполнить профиль</Text></Pressable>
+          </GlassView>
+          {renderFoodDiary()}
+        </>
       ) : (
         <>
           <GlassView variant="profile" style={styles.hero}>
@@ -307,8 +444,10 @@ export default function NutritionScreen() {
             </View>
           </GlassView>
 
+          {renderFoodDiary()}
+
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Меню на день</Text>
+            <Text style={styles.sectionTitle}>Идеи на оставшийся день</Text>
             <Text style={styles.sectionAction}>{activeNutrition.meals.length} приема</Text>
           </View>
 
@@ -339,6 +478,42 @@ export default function NutritionScreen() {
           </GlassView>
         </>
       )}
+
+      <Modal visible={foodModalVisible} transparent animationType="slide" onRequestClose={() => setFoodModalVisible(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: theme.surface }]}>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>{editingFoodId ? 'Изменить питание' : 'Добавить питание'}</Text>
+                <Pressable onPress={() => setFoodModalVisible(false)}><MaterialIcons name="close" size={24} color={theme.text.primary} /></Pressable>
+              </View>
+              <Text style={styles.inputLabel}>Название</Text>
+              <TextInput style={styles.modalInput} value={foodDraft.title} onChangeText={(title) => setFoodDraft({ ...foodDraft, title })} placeholder="Например, творог с ягодами" placeholderTextColor={theme.placeholder} />
+              <Text style={styles.inputLabel}>Приём пищи</Text>
+              <View style={styles.mealTypeRow}>
+                {(Object.keys(mealLabels) as MealType[]).map((type) => (
+                  <Pressable key={type} style={[styles.mealTypeChip, foodDraft.mealType === type && styles.mealTypeChipActive]} onPress={() => setFoodDraft({ ...foodDraft, mealType: type })}>
+                    <Text style={[styles.mealTypeText, foodDraft.mealType === type && styles.mealTypeTextActive]}>{mealLabels[type]}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              <Text style={styles.inputLabel}>Порция</Text>
+              <TextInput style={styles.modalInput} value={foodDraft.portion} onChangeText={(portion) => setFoodDraft({ ...foodDraft, portion })} placeholder="200 г или 1 порция" placeholderTextColor={theme.placeholder} />
+              <View style={styles.nutrientGrid}>
+                {([
+                  ['calories', 'Ккал'], ['protein', 'Белки, г'], ['fat', 'Жиры, г'], ['carbs', 'Углеводы, г'],
+                ] as const).map(([field, label]) => (
+                  <View key={field} style={styles.nutrientField}>
+                    <Text style={styles.inputLabel}>{label}</Text>
+                    <TextInput style={styles.modalInput} value={foodDraft[field]} onChangeText={(value) => setFoodDraft({ ...foodDraft, [field]: value })} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={theme.placeholder} />
+                  </View>
+                ))}
+              </View>
+              <Pressable style={styles.saveButton} onPress={saveFood}><Text style={styles.saveButtonText}>Сохранить</Text></Pressable>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </Background>
   );
 }
@@ -661,4 +836,35 @@ const createStyles = (theme: any, FONTS: any) => StyleSheet.create({
     lineHeight: 18,
     marginBottom: 0,
   },
+  diaryCard: { padding: 14, marginBottom: 16 },
+  foodDiaryHeading: { flex: 1, paddingRight: 10 },
+  diarySubtitle: { ...FONTS.textSm, color: theme.primary2, marginTop: 3, marginBottom: 0 },
+  addCircle: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.primary2 },
+  diaryEmpty: { ...FONTS.textSm, color: theme.text.muted, marginBottom: 0, lineHeight: 19 },
+  foodRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: 1, borderTopColor: theme.border.light },
+  foodIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.input },
+  foodBody: { flex: 1 },
+  foodTitle: { ...FONTS.cardTitle, color: theme.text.primary, fontSize: 15, marginBottom: 1 },
+  foodMeta: { ...FONTS.textSm, color: theme.text.muted, fontSize: 12, marginBottom: 0 },
+  foodCalories: { ...FONTS.textSm, color: theme.primary2, fontWeight: '700', marginBottom: 0 },
+  foodAdvice: { flexDirection: 'row', gap: 10, marginTop: 12, padding: 12, borderRadius: 14, backgroundColor: theme.surfaceElevated, borderWidth: 1, borderColor: theme.border.accent },
+  foodAdviceBody: { flex: 1 },
+  foodAdviceTitle: { color: theme.text.primary, fontSize: 14, fontWeight: '800', marginBottom: 3 },
+  foodAdviceGap: { color: theme.primary2, fontSize: 12, fontWeight: '700', marginBottom: 5 },
+  foodAdviceText: { color: theme.text.secondary, fontSize: 13, lineHeight: 18 },
+  modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(3,8,20,0.82)' },
+  modalCard: { maxHeight: '90%', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, borderWidth: 1, borderColor: theme.border.accent, elevation: 24, shadowColor: theme.black, shadowOffset: { width: 0, height: -8 }, shadowOpacity: 0.35, shadowRadius: 18 },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: -20, marginTop: -20, marginBottom: 20, paddingHorizontal: 20, paddingVertical: 18, backgroundColor: theme.surfaceElevated, borderBottomWidth: 1, borderBottomColor: theme.border.medium },
+  modalTitle: { ...FONTS.cardTitle, color: theme.text.primary, fontSize: 21, marginBottom: 0 },
+  inputLabel: { ...FONTS.textSm, color: theme.text.secondary, fontWeight: '700', marginBottom: 6 },
+  modalInput: { minHeight: 50, borderRadius: 14, borderWidth: 1, borderColor: theme.border.accent, backgroundColor: theme.surfaceElevated, color: theme.text.primary, paddingHorizontal: 14, marginBottom: 14, fontSize: 15 },
+  mealTypeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
+  mealTypeChip: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: theme.border.accent, backgroundColor: theme.surfaceElevated },
+  mealTypeChipActive: { backgroundColor: theme.primary2, borderColor: theme.primary2 },
+  mealTypeText: { color: theme.text.secondary, fontSize: 13, fontWeight: '600' },
+  mealTypeTextActive: { color: theme.white },
+  nutrientGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  nutrientField: { width: '48%', flexGrow: 1 },
+  saveButton: { minHeight: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.primary2, marginTop: 4, marginBottom: 16 },
+  saveButtonText: { color: theme.white, fontWeight: '800', fontSize: 16 },
 });

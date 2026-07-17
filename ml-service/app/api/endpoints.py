@@ -19,16 +19,22 @@ from app.api.schemas import (
     AuthLoginRequest,
     UserUpdateRequest,
     NutritionRequest,
+    WorkoutLinkRequest,
 )
 from app.models.recommender import get_recommendations
 from app.services.openai_client import HealthOpenAIClient, OpenAIClientError
 from app.services import database
 import json
+import base64
+import tempfile
+from html import unescape
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
 
 router = APIRouter()
 
 # Конфигурация
-UPLOAD_DIR = "data/raw"
+UPLOAD_DIR = os.path.join(tempfile.gettempdir(), "synapse-raw") if os.getenv("VERCEL") else "data/raw"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 database.init_db()
 
@@ -37,6 +43,7 @@ class FileInfo(BaseModel):
     savedAs: str
     size: int
     path: str
+    contentBase64: Optional[str] = None
 
 class UploadResponse(BaseModel):
     success: bool
@@ -300,26 +307,27 @@ async def upload_multiple_files(
                 )
         
         saved_files = []
+        total_size = 0
         
         for file in files:
             # Очищаем имя файла 
             clean_name = re.sub(r'[^a-zA-Z0-9.]', '_', file.filename)
             clean_name = re.sub(r'\s+', '_', clean_name)
             unique_name = f"{datetime.now().timestamp()}-{clean_name}"
-            file_path = os.path.join(UPLOAD_DIR, unique_name)
-            
-            # Сохраняем файл
-            with open(file_path, "wb") as buffer:
-                shutil.copyfileobj(file.file, buffer)
+            content = await file.read()
+            total_size += len(content)
+            if total_size > 3 * 1024 * 1024:
+                raise HTTPException(status_code=413, detail="Общий размер CSV-файлов превышает 3 МБ")
             
             saved_files.append({
                 "originalName": file.filename,
                 "savedAs": unique_name,
-                "size": os.path.getsize(file_path),
-                "path": f"/uploads/{unique_name}"
+                "size": len(content),
+                "path": "",
+                "contentBase64": base64.b64encode(content).decode("ascii")
             })
             
-            print(f"  ✅ Успешно загружен: {file.filename} ({os.path.getsize(file_path)} bytes)")
+            print(f"  ✅ Успешно загружен: {file.filename} ({len(content)} bytes)")
         
         return {
             "success": True,
@@ -379,8 +387,18 @@ async def analyze(
                 'sleep': [],
                 'profile': []
             }
+            temp_paths = []
             for file_info in files_info:
-                file_path = os.path.join(UPLOAD_DIR, file_info['savedAs'])
+                encoded_content = file_info.get("contentBase64")
+                if encoded_content:
+                    suffix = os.path.splitext(file_info.get("originalName", "data.csv"))[1] or ".csv"
+                    temp_file = tempfile.NamedTemporaryFile(delete=False, suffix=suffix, dir=tempfile.gettempdir())
+                    temp_file.write(base64.b64decode(encoded_content, validate=True))
+                    temp_file.close()
+                    file_path = temp_file.name
+                    temp_paths.append(file_path)
+                else:
+                    file_path = os.path.join(UPLOAD_DIR, file_info['savedAs'])
                 if os.path.exists(file_path):
                     # Определяем тип файла по имени
                     filename = file_info['originalName'].lower()
@@ -396,6 +414,11 @@ async def analyze(
             # Парсим данные
             if any(files_dict.values()):
                 health_data = parser.merge_all_health_data(user_id, files_dict)
+            for temp_path in temp_paths:
+                try:
+                    os.unlink(temp_path)
+                except OSError:
+                    pass
         
         # Если нет данных из файлов, создаем тестовые
         if not health_data:
@@ -549,6 +572,44 @@ async def chat_with_ai(request: ChatRequest):
     except Exception as e:
         print(f"Chat error: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+def _read_page_metadata(url: str) -> tuple[str, str]:
+    parsed = urlparse(url)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        raise HTTPException(status_code=400, detail="Некорректная ссылка на тренировку")
+    hostname = parsed.hostname.lower()
+    allowed = ("youtube.com", "youtu.be", "chloeting.com")
+    if not any(hostname == domain or hostname.endswith(f".{domain}") for domain in allowed):
+        return "Тренировка по ссылке", "Пользователь добавил ссылку на внешнюю тренировку."
+    try:
+        request = Request(url, headers={"User-Agent": "Mozilla/5.0 SynapseAI/1.0"})
+        with urlopen(request, timeout=7) as response:
+            html = response.read(400_000).decode("utf-8", errors="ignore")
+        title_match = re.search(r'<meta[^>]+property=["\']og:title["\'][^>]+content=["\']([^"\']+)', html, re.I)
+        description_match = re.search(r'<meta[^>]+property=["\']og:description["\'][^>]+content=["\']([^"\']+)', html, re.I)
+        title = unescape(title_match.group(1)).strip() if title_match else "Тренировка по ссылке"
+        description = unescape(description_match.group(1)).strip() if description_match else ""
+        return title[:240], description[:1000]
+    except Exception as error:
+        print(f"Workout metadata error: {error}")
+        return "Тренировка по ссылке", "Метаданные страницы недоступны; используйте ссылку и комментарий пользователя."
+
+
+@router.post("/workouts/from-link")
+async def workout_from_link(request: WorkoutLinkRequest):
+    title, description = _read_page_metadata(request.url)
+    try:
+        suggestion = await HealthOpenAIClient().analyze_workout_link(
+            url=request.url,
+            page_title=title,
+            page_description=description,
+            user_profile=request.userProfile.model_dump(),
+            note=request.note or "",
+        )
+        return {"success": True, "url": request.url, **suggestion}
+    except OpenAIClientError as error:
+        raise HTTPException(status_code=503, detail=str(error))
 
 
 @router.post("/nutrition/generate")

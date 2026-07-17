@@ -122,9 +122,22 @@ export interface NutritionPlanResponse {
     disclaimer: string;
 }
 
+export interface WorkoutLinkSuggestion {
+    success: boolean;
+    url: string;
+    title: string;
+    description: string;
+    durationMinutes: number;
+    difficulty: 'light' | 'medium' | 'hard';
+    estimatedCalories: number;
+    calorieRange: string;
+    exercises: string[];
+    warning: string;
+}
+
 const api = axios.create({
     baseURL: API_URL,
-    timeout: 30000, // 30 секунд
+    timeout: 60000,
     headers: {
         'Accept': 'application/json',
     },
@@ -391,6 +404,19 @@ class HealthApi {
         }
     }
 
+    async analyzeWorkoutLink(url: string, userProfile: UserProfile, note?: string): Promise<WorkoutLinkSuggestion> {
+        try {
+            const response = await api.post<WorkoutLinkSuggestion>('/workouts/from-link', {
+                url,
+                userProfile,
+                note,
+            });
+            return response.data;
+        } catch (error) {
+            return this.handleError(error, 'Не удалось проанализировать тренировку по ссылке');
+        }
+    }
+
     async register(name: string, email: string, password: string): Promise<AuthResponse> {
         try {
             const response = await api.post<AuthResponse>('/auth/register', {
@@ -406,16 +432,27 @@ class HealthApi {
     }
 
     async login(email: string, password: string): Promise<AuthResponse> {
-        try {
-            const response = await api.post<AuthResponse>('/auth/login', {
-                email,
-                password,
-            });
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+            try {
+                const response = await api.post<AuthResponse>('/auth/login', {
+                    email: email.trim().toLowerCase(),
+                    password,
+                });
 
-            return response.data;
-        } catch (error) {
-            return this.handleError(error, 'Не удалось войти');
+                return response.data;
+            } catch (error) {
+                const isNetworkFailure = axios.isAxiosError(error) && !error.response;
+
+                if (isNetworkFailure && attempt === 0) {
+                    await new Promise(resolve => setTimeout(resolve, 1200));
+                    continue;
+                }
+
+                return this.handleError(error, 'Не удалось войти');
+            }
         }
+
+        throw new Error('Не удалось войти');
     }
 
     async updateProfile(userId: string, profile: Partial<AuthUser>): Promise<ProfileResponse> {
@@ -433,7 +470,7 @@ class HealthApi {
                 throw new Error('⏱️ Превышено время ожидания. Проверьте соединение с сервером.');
             }
             if (!error.response) {
-                throw new Error(`🔌 Сервер не доступен по адресу ${API_URL}. Убедитесь, что сервер запущен.`);
+                throw new Error('Нет связи с сервером. Проверьте интернет, временно отключите блокировщик или попробуйте другую сеть.');
             }
             throw new Error(error.response.data?.detail || error.response.data?.message || defaultMessage);
         }

@@ -1,14 +1,14 @@
 // src/components/ai/ChatMessage.tsx
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { Pressable, View, Text, StyleSheet } from 'react-native';
 import { useTheme } from '@/src/themes/Context';
 import { createTextStyles } from '@/src/constants/TextStyles';
 import { GlassView } from '../common/GlassView';
 import GoalOptionButton, { GoalOption } from './GoalOptionButton';
 import { AnalysisResult, getBMICategoryText } from '@/src/utils/messageFormatters';
-import { RecommendationResponse } from '@/src/service/healthApi';
+import { RecommendationResponse, WorkoutLinkSuggestion } from '@/src/service/healthApi';
 
-export type MessageType = 'user' | 'assistant' | 'options' | 'analysis' | 'recommendations';
+export type MessageType = 'user' | 'assistant' | 'options' | 'analysis' | 'recommendations' | 'workout-link';
 
 export interface Message {
     id: string;
@@ -18,14 +18,17 @@ export interface Message {
     options?: GoalOption[];
     analysisResult?: AnalysisResult;
     recommendationResult?: RecommendationResponse;
+    workoutSuggestion?: WorkoutLinkSuggestion;
+    workoutSaved?: boolean;
 }
 
 interface ChatMessageProps {
     message: Message;
     onOptionSelect?: (option: GoalOption) => void;
+    onSaveWorkout?: (messageId: string, suggestion: WorkoutLinkSuggestion) => void;
 }
 
-const ChatMessage: React.FC<ChatMessageProps> = ({ message, onOptionSelect }) => {
+const ChatMessage: React.FC<ChatMessageProps> = ({ message, onOptionSelect, onSaveWorkout }) => {
     const { theme } = useTheme();
     const FONTS = createTextStyles(theme);
     const styles = createStyles(theme, FONTS);
@@ -34,6 +37,7 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message, onOptionSelect }) =>
     const isOptions = message.type === 'options';
     const isAnalysis = message.type === 'analysis';
     const isRecommendations = message.type === 'recommendations';
+    const isWorkoutLink = message.type === 'workout-link';
 
     const goalLabel: Record<string, string> = {
         lose_weight: 'Похудение',
@@ -199,6 +203,28 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message, onOptionSelect }) =>
         );
     };
 
+    const renderWorkoutLinkCard = (result: WorkoutLinkSuggestion) => (
+        <GlassView style={styles.linkWorkoutCard}>
+            <Text style={styles.analysisEyebrow}>Тренировка по ссылке</Text>
+            <Text style={styles.analysisTitle}>{result.title}</Text>
+            <Text style={styles.linkDescription}>{result.description}</Text>
+            <View style={styles.linkStats}>
+                <View style={styles.linkStat}><Text style={styles.linkStatValue}>{result.durationMinutes}</Text><Text style={styles.linkStatLabel}>мин</Text></View>
+                <View style={styles.linkStat}><Text style={styles.linkStatValue}>≈{result.estimatedCalories}</Text><Text style={styles.linkStatLabel}>ккал</Text></View>
+                <View style={styles.linkStat}><Text style={styles.linkStatValue}>{result.exercises.length}</Text><Text style={styles.linkStatLabel}>упр.</Text></View>
+            </View>
+            <Text style={styles.linkRange}>Оценка расхода: {result.calorieRange}</Text>
+            <Text style={styles.linkWarning}>{result.warning}</Text>
+            <Pressable
+                style={[styles.addWorkoutButton, message.workoutSaved && styles.addWorkoutButtonSaved]}
+                onPress={() => onSaveWorkout?.(message.id, result)}
+                disabled={message.workoutSaved}
+            >
+                <Text style={styles.addWorkoutButtonText}>{message.workoutSaved ? 'Добавлено в тренировки' : 'Добавить тренировку'}</Text>
+            </Pressable>
+        </GlassView>
+    );
+
     return (
         <View style={[
             styles.container,
@@ -206,7 +232,7 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message, onOptionSelect }) =>
         ]}>
             <View style={[
                 styles.messageWrapper,
-                (isAnalysis || isRecommendations) ? styles.analysisWrapper : null,
+                (isAnalysis || isRecommendations || isWorkoutLink) ? styles.analysisWrapper : null,
                 isUser ? styles.userWrapper : styles.assistantWrapper
             ]}>
                 {isOptions ? (
@@ -226,6 +252,8 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message, onOptionSelect }) =>
                     renderAnalysisCard(message.analysisResult)
                 ) : isRecommendations && message.recommendationResult ? (
                     renderRecommendationsCard(message.recommendationResult)
+                ) : isWorkoutLink && message.workoutSuggestion ? (
+                    renderWorkoutLinkCard(message.workoutSuggestion)
                 ) : (
                     <View style={[
                         styles.messageBubble,
@@ -341,6 +369,17 @@ const createStyles = (theme: any, FONTS: any) => StyleSheet.create({
         borderWidth: 1,
         borderColor: theme.border.accent,
     },
+    linkWorkoutCard: { width: '100%', padding: 16, borderRadius: 20, backgroundColor: theme.surfaceElevated, borderWidth: 1, borderColor: theme.primary2 },
+    linkDescription: { ...FONTS.textSm, color: theme.text.secondary, lineHeight: 19, marginTop: 8, marginBottom: 12 },
+    linkStats: { flexDirection: 'row', gap: 8, marginBottom: 10 },
+    linkStat: { flex: 1, alignItems: 'center', padding: 10, borderRadius: 12, backgroundColor: theme.surfaceHigh },
+    linkStatValue: { color: theme.text.primary, fontSize: 17, fontWeight: '800' },
+    linkStatLabel: { color: theme.text.muted, fontSize: 11, marginTop: 2 },
+    linkRange: { color: theme.primary2, fontSize: 13, fontWeight: '700', marginBottom: 8 },
+    linkWarning: { color: theme.text.muted, fontSize: 12, lineHeight: 17, marginBottom: 12 },
+    addWorkoutButton: { minHeight: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.primary2 },
+    addWorkoutButtonSaved: { backgroundColor: theme.status.success },
+    addWorkoutButtonText: { color: theme.white, fontWeight: '800', fontSize: 14 },
     analysisHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',

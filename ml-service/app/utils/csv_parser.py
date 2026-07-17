@@ -9,7 +9,8 @@ from app.api.schemas import HealthDataPoint, UserProfile
 class HealthDataParser:
     """Парсер для всех типов CSV файлов от устройства"""
     
-    def __init__(self, data_dir: str = "data"):
+    def __init__(self, data_dir: str = None):
+        data_dir = data_dir or (os.path.join(os.getenv("TMPDIR", "/tmp"), "synapse-data") if os.getenv("VERCEL") else "data")
         self.data_dir = data_dir
         self.raw_dir = os.path.join(data_dir, "raw")
         self.processed_dir = os.path.join(data_dir, "processed")

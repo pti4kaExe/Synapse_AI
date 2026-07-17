@@ -30,6 +30,7 @@ import {
 import { GoalOption } from './GoalOptionButton';
 import SubscriptionModal from '../feature/SubscriptionModal';
 import { useWorkoutStore } from '@/src/store/workoutStore';
+import { WorkoutLinkSuggestion } from '@/src/service/healthApi';
 
 interface ChatInterfaceProps {
     onBack: () => void;
@@ -60,6 +61,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onBack, onNewAnalysis, in
     const [analysisCompleted, setAnalysisCompleted] = useState(false);
     const [inputText, setInputText] = useState('');
     const [analysisContext, setAnalysisContext] = useState<any>(initialData);
+    const { addWorkout } = useWorkoutStore();
 
     const flatListRef = useRef<FlatList>(null);
 
@@ -103,6 +105,18 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onBack, onNewAnalysis, in
             type: 'assistant',
             content,
             timestamp: new Date(),
+        };
+        setMessages(prev => [...prev, message]);
+    }, []);
+
+    const addWorkoutSuggestionMessage = useCallback((suggestion: WorkoutLinkSuggestion) => {
+        const message: Message = {
+            id: createMessageId(),
+            type: 'workout-link',
+            content: suggestion.description,
+            timestamp: new Date(),
+            workoutSuggestion: suggestion,
+            workoutSaved: false,
         };
         setMessages(prev => [...prev, message]);
     }, []);
@@ -242,6 +256,26 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onBack, onNewAnalysis, in
         setIsTyping(true);
 
         try {
+            const workoutUrl = text.match(/https?:\/\/[^\s]+/i)?.[0]?.replace(/[),.!?]+$/, '');
+            if (workoutUrl) {
+                const profile = initialData.profile || {};
+                const suggestion = await chatService.analyzeWorkoutLink(
+                    workoutUrl,
+                    {
+                        name: profile.name || user?.name || '',
+                        age: Number(profile.age || user?.age) || 30,
+                        height: Number(profile.height || user?.height) || 170,
+                        weight: Number(profile.weight || user?.weight) || 70,
+                        gender: profile.gender === 'female' || user?.gender === 'female' ? 'female' : 'male',
+                        healthGoal: profile.healthGoal || user?.healthGoal || 'maintain',
+                    },
+                    text.replace(workoutUrl, '').trim(),
+                );
+                setIsTyping(false);
+                addWorkoutSuggestionMessage(suggestion);
+                return;
+            }
+
             const result = await chatService.sendMessage(
                 text,
                 initialData.profile,
@@ -255,6 +289,27 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onBack, onNewAnalysis, in
             setIsTyping(false);
             Alert.alert('Ошибка', error.message || 'Не удалось получить ответ AI');
         }
+    };
+
+    const handleSaveLinkedWorkout = (messageId: string, suggestion: WorkoutLinkSuggestion) => {
+        addWorkout({
+            id: `link-${Date.now()}`,
+            userId: user?.id ? String(user.id) : 'local-user',
+            title: suggestion.title,
+            description: suggestion.description,
+            duration: `${suggestion.durationMinutes} мин`,
+            difficulty: suggestion.difficulty,
+            category: 'custom',
+            goal: user?.healthGoal || 'custom',
+            exercises: suggestion.exercises.map(name => ({ name, description: '' })),
+            dateRecommended: new Date().toISOString(),
+            completed: false,
+            calories: suggestion.estimatedCalories,
+            source: 'custom',
+            externalUrl: suggestion.url,
+        });
+        setMessages(prev => prev.map(message => message.id === messageId ? { ...message, workoutSaved: true } : message));
+        Alert.alert('Тренировка добавлена', 'Она появилась на странице «Тренировки».');
     };
 
     const requestNewAnalysisFiles = () => {
@@ -340,7 +395,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onBack, onNewAnalysis, in
                     data={messages}
                     keyExtractor={(item) => item.id}
                     renderItem={({ item }) => (
-                        <ChatMessage message={item} onOptionSelect={handleOptionSelect} />
+                        <ChatMessage message={item} onOptionSelect={handleOptionSelect} onSaveWorkout={handleSaveLinkedWorkout} />
                     )}
                     contentContainerStyle={styles.messagesList}
                     showsVerticalScrollIndicator={false}
@@ -362,7 +417,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onBack, onNewAnalysis, in
                             style={styles.input}
                             value={inputText}
                             onChangeText={setInputText}
-                            placeholder="Спросите Synapse AI..."
+                            placeholder="Спросите AI или вставьте ссылку на тренировку..."
                             placeholderTextColor={theme.text.muted}
                             multiline
                             maxLength={1000}

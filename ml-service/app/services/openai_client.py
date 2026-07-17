@@ -290,6 +290,49 @@ class HealthOpenAIClient:
             ),
         )
 
+    async def analyze_workout_link(
+        self,
+        *,
+        url: str,
+        page_title: str,
+        page_description: str,
+        user_profile: Dict[str, Any],
+        note: str,
+    ) -> Dict[str, Any]:
+        schema = {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "title": {"type": "string"},
+                "description": {"type": "string"},
+                "durationMinutes": {"type": "integer", "minimum": 5, "maximum": 180},
+                "difficulty": {"type": "string", "enum": ["light", "medium", "hard"]},
+                "estimatedCalories": {"type": "integer", "minimum": 20, "maximum": 1800},
+                "calorieRange": {"type": "string"},
+                "exercises": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 15},
+                "warning": {"type": "string"},
+            },
+            "required": ["title", "description", "durationMinutes", "difficulty", "estimatedCalories", "calorieRange", "exercises", "warning"],
+        }
+        payload = {
+            "url": url,
+            "pageTitle": page_title,
+            "pageDescription": page_description,
+            "userProfile": user_profile,
+            "userNote": note,
+        }
+        return await self._request_json(
+            name="linked_workout_analysis",
+            schema=schema,
+            system=(
+                "You are a careful Russian-speaking fitness assistant. Estimate a linked workout from page metadata and user profile. "
+                "Calories must be a conservative approximate estimate based on duration, intensity, and body weight. "
+                "Never claim that you watched the video. If metadata is incomplete, infer a generic safe workout and say so in warning. "
+                "Keep all user-facing text in Russian."
+            ),
+            user=f"Create a structured workout card that can be saved in an app. DATA:{_compact_json(payload)}",
+        )
+
     async def _request_json(self, *, name: str, schema: Dict[str, Any], system: str, user: str) -> Dict[str, Any]:
         try:
             response = await self.client.chat.completions.create(
